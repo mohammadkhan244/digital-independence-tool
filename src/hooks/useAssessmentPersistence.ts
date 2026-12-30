@@ -137,6 +137,24 @@ export function mergeApiSessionsToLocal(apiSessions: AssessmentSession[]): void 
   } catch {}
 }
 
+// ── Patient code — non-identifying label auto-filled on the next session ─────
+
+const LAST_PATIENT_CODE_KEY = 'eadl_last_patient_code';
+
+export function saveLastPatientCode(code: string): void {
+  try {
+    localStorage.setItem(LAST_PATIENT_CODE_KEY, code);
+  } catch {}
+}
+
+export function loadLastPatientCode(): string | null {
+  try {
+    return localStorage.getItem(LAST_PATIENT_CODE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 // ── Vercel KV API — fire-and-forget POST, best-effort GET ────────────────────
 
 export async function postSessionToApi(session: AssessmentSession): Promise<void> {

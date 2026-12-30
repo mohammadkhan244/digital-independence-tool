@@ -19,6 +19,7 @@ import {
   hasSavedProgress,
   saveResults,
   loadResults,
+  saveLastPatientCode,
 } from './useAssessmentPersistence';
 
 const ASSESSMENT_VERSION = '1.0.0';
@@ -135,7 +136,7 @@ export const useAssessment = () => {
   const [currentWrongScreenCount, setCurrentWrongScreenCount] = useState(0);
 
   // Initialize a new assessment session
-  const startAssessment = useCallback((adaptiveMode: boolean = true, eyeTracking: boolean = false, startModuleIndex: number = 0, assessmentMode: AssessmentMode = 'assessment', baselineSessionId?: string) => {
+  const startAssessment = useCallback((adaptiveMode: boolean = true, eyeTracking: boolean = false, startModuleIndex: number = 0, assessmentMode: AssessmentMode = 'assessment', baselineSessionId?: string, patientCode?: string) => {
     clearProgress();
     const newSession: AssessmentSession = {
       id: generateId(),
@@ -150,6 +151,7 @@ export const useAssessment = () => {
       moduleResults: [],
       version: ASSESSMENT_VERSION,
       baselineSessionId,
+      patientCode: patientCode || undefined,
     };
     
     setSession(newSession);
@@ -171,6 +173,7 @@ export const useAssessment = () => {
     }
 
     saveProgress(newSession);
+    if (patientCode) saveLastPatientCode(patientCode);
 
     return newSession;
   }, []);

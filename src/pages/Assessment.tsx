@@ -339,6 +339,7 @@ const Assessment: React.FC = () => {
   // â"€â"€ Mode selection (persists between ModeSelection and module entry) â"€â"€
   const [selectedMode, setSelectedMode] = useState<AssessmentMode | null>(null);
   const [baselineSessionId, setBaselineSessionId] = useState<string | undefined>(undefined);
+  const [selectedPatientCode, setSelectedPatientCode] = useState<string | undefined>(undefined);
   const [skipToMode, setSkipToMode] = useState<AssessmentMode | null>(null);
 
   const [showResumePrompt, setShowResumePrompt] = useState(false);
@@ -738,13 +739,13 @@ const Assessment: React.FC = () => {
   const handleEnterSpecificModule = useCallback(
     (moduleIndex: number) => {
       if (!session) {
-        startAssessment(true, false, moduleIndex, selectedMode ?? 'assessment', baselineSessionId);
+        startAssessment(true, false, moduleIndex, selectedMode ?? 'assessment', baselineSessionId, selectedPatientCode);
       } else {
         jumpToModule(moduleIndex);
       }
       setShowModuleOverview(false);
     },
-    [session, startAssessment, jumpToModule, selectedMode, baselineSessionId],
+    [session, startAssessment, jumpToModule, selectedMode, baselineSessionId, selectedPatientCode],
   );
 
   const handleEnterModule = useCallback(() => {
@@ -792,6 +793,7 @@ const Assessment: React.FC = () => {
     setShowResumePrompt(false);
     resetAssessment();
     setSelectedMode(null);
+    setSelectedPatientCode(undefined);
     setIsAssessmentComplete(false);
   }, [resetAssessment]);
 
@@ -836,9 +838,10 @@ const Assessment: React.FC = () => {
   if (!savedProgressExists && !session && selectedMode === null) {
     return (
       <ModeSelection
-        onSelect={(mode, bsid) => {
+        onSelect={(mode, bsid, pcode) => {
           setSelectedMode(mode);
           setBaselineSessionId(bsid);
+          setSelectedPatientCode(pcode);
         }}
       />
     );
