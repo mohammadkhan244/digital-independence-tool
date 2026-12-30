@@ -3,7 +3,7 @@
  * a resume prompt appears on next visit.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions, seedInProgress } from './helpers';
+import { failOnPageError, mockApiSessions, seedInProgress, passPatientCodeScreen } from './helpers';
 
 function makeInProgressSession() {
   return {
@@ -51,8 +51,10 @@ test('clicking Start Over clears session and shows mode selection', async ({ pag
   await seedInProgress(page, makeInProgressSession());
   await page.reload();
   await page.getByRole('button', { name: /start over/i }).click();
-  // Should now show mode selection, not resume prompt
+  // Should now show the patient-code step (first step of mode selection), not resume prompt
   await expect(page.getByText(/you have an unfinished/i)).not.toBeVisible();
+  // Patient code screen appears first; skip through to mode selection
+  await passPatientCodeScreen(page);
   await expect(page.getByRole('button', { name: /assessment|rehabilitation|reassessment/i }).first()).toBeVisible();
 });
 

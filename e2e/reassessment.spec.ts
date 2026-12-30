@@ -2,12 +2,13 @@
  * E2E: Reassessment mode — verify alternate content and no hints.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions } from './helpers';
+import { failOnPageError, mockApiSessions, passPatientCodeScreen } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   failOnPageError(page);
   await mockApiSessions(page);
   await page.goto('/assessment');
+  await passPatientCodeScreen(page);
 });
 
 test('selects Reassessment mode and shows module overview', async ({ page }) => {

@@ -2,7 +2,7 @@
  * E2E: Rehab baseline picker — weakest-first ordering and weak-areas filter.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions } from './helpers';
+import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions, passPatientCodeScreen } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   failOnPageError(page);
@@ -83,9 +83,10 @@ test('weak-areas filter toggle is present in rehab with a baseline', async ({ pa
     ],
   });
 
-  await seedSessions(page, [weakBaseline]);
   await mockApiSessions(page, [weakBaseline]);
   await page.goto('/assessment');
+  await seedSessions(page, [weakBaseline]);  // must be after goto so localStorage is accessible
+  await passPatientCodeScreen(page);
 
   await page.getByRole('button', { name: /rehabilitation/i }).first().click();
   // Pick the baseline session in the picker
@@ -107,9 +108,10 @@ test('weak-areas filter toggle is present in rehab with a baseline', async ({ pa
 
 test('weak-areas filter hides modules above threshold', async ({ page }) => {
   const baseline = makeCompletedSession({ id: 'full-baseline' });
-  await seedSessions(page, [baseline]);
   await mockApiSessions(page, [baseline]);
   await page.goto('/assessment');
+  await seedSessions(page, [baseline]);  // must be after goto so localStorage is accessible
+  await passPatientCodeScreen(page);
 
   await page.getByRole('button', { name: /rehabilitation/i }).first().click();
   const confirmBtn = page.getByRole('button', { name: /confirm|use this|select|continue/i });

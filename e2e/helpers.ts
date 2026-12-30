@@ -40,6 +40,18 @@ export async function mockApiSessions(
   });
 }
 
+/**
+ * Click the Skip button on the patient-code entry step so tests can reach mode
+ * selection without entering a code. The step is new as of Bug D; call this
+ * immediately after every page.goto('/assessment') in test helpers.
+ */
+export async function passPatientCodeScreen(page: Page) {
+  const skip = page.getByTestId('patient-code-skip');
+  if (await skip.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await skip.click();
+  }
+}
+
 /** Fail on any uncaught page error. */
 export function failOnPageError(page: Page) {
   page.on('pageerror', (err) => {

@@ -2,7 +2,7 @@
  * E2E: Rehabilitation mode — cue sequence, Unable path, difficulty upgrade.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions } from './helpers';
+import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions, passPatientCodeScreen } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   failOnPageError(page);
@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
   const baseline = makeCompletedSession({ id: 'baseline-001', participantId: 'P-REHAB' });
   await mockApiSessions(page, [baseline]);
   await page.goto('/assessment');
+  await passPatientCodeScreen(page);
 });
 
 test('selects Rehabilitation mode and shows baseline picker', async ({ page }) => {
@@ -98,6 +99,7 @@ test('baseline picker limits sessions to that participant', async ({ page }) => 
     makeCompletedSession({ id: 'baseline-001', participantId: 'P-REHAB' }),
   ]);
   await page.reload();
+  await passPatientCodeScreen(page);
   await page.getByRole('button', { name: /rehabilitation/i }).first().click();
   await expect(page.getByText(/baseline|previous session/i).first()).toBeVisible();
   // Baseline session should be listed
