@@ -327,22 +327,29 @@ export const useAssessment = () => {
         const nextIdx = eadlModules.findIndex(m => !completedModuleIdsAfterThis.has(m.id));
         newModuleIndex = nextIdx >= 0 ? nextIdx : session.currentModuleIndex;
         newStepIndex = 0;
+      }
+    }
 
-        // Adaptive difficulty logic
-        if (session.adaptiveModeEnabled) {
-          const moduleResult = updatedModuleResults.find(m => m.moduleId === currentModule.id)!;
-          const totalErrors = Object.values(moduleResult.errorsByType).reduce((a, b) => a + b, 0);
-
-          if (moduleResult.independentStepsPercentage >= 80 && totalErrors <= 2) {
-            // Progress to complex mode
-            setSession(prev => prev ? { ...prev, difficultyMode: 'complex' } : null);
-          }
-        }
+    // Adaptive difficulty — rehabilitation only (product rule 2).
+    // Computed before building updatedSession so the single setSession call
+    // below captures the new mode and saveProgress stores it correctly.
+    let newDifficultyMode = session.difficultyMode;
+    if (
+      isLastStep &&
+      !isLastModule &&
+      session.assessmentMode === 'rehabilitation' &&
+      session.adaptiveModeEnabled
+    ) {
+      const finishedModule = updatedModuleResults.find(m => m.moduleId === currentModule.id)!;
+      const totalErrors = Object.values(finishedModule.errorsByType).reduce((a, b) => a + b, 0);
+      if (finishedModule.independentStepsPercentage >= 80 && totalErrors <= 2) {
+        newDifficultyMode = 'complex';
       }
     }
 
     const updatedSession: AssessmentSession = {
       ...session,
+      difficultyMode: newDifficultyMode,
       moduleResults: updatedModuleResults,
       currentModuleIndex: newModuleIndex,
       currentStepIndex: newStepIndex,
