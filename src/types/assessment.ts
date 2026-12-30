@@ -97,6 +97,7 @@ export interface AssessmentSession {
   moduleResults: ModuleResult[];
   version: string;
   baselineSessionId?: string;
+  patientCode?: string;
 }
 
 export interface PerformanceAnalytics {

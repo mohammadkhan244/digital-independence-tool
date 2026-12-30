@@ -8,16 +8,21 @@ import { computeAnalytics } from '@/hooks/useAssessment';
 interface BaselineSessionPickerProps {
   onConfirm: (baselineSessionId: string | null) => void;
   onCancel: () => void;
+  patientCode?: string;
 }
 
-export const BaselineSessionPicker: React.FC<BaselineSessionPickerProps> = ({ onConfirm, onCancel }) => {
+export const BaselineSessionPicker: React.FC<BaselineSessionPickerProps> = ({ onConfirm, onCancel, patientCode }) => {
   const [selected, setSelected] = useState<string | null>(null);
 
   const sessions = useMemo(() => {
-    return loadAllSessions()
+    const all = loadAllSessions()
       .filter(s => (s.assessmentMode === 'assessment' || s.assessmentMode === 'reassessment') && !!s.endTime)
       .sort((a, b) => b.startTime - a.startTime);
-  }, []);
+    if (patientCode) {
+      return all.filter(s => s.patientCode === patientCode);
+    }
+    return all;
+  }, [patientCode]);
 
   const sessionAnalytics = useMemo(() => {
     return sessions.map(s => ({ session: s, analytics: computeAnalytics(s) }));
@@ -59,7 +64,9 @@ export const BaselineSessionPicker: React.FC<BaselineSessionPickerProps> = ({ on
             <BarChart2 className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
             <p className="font-medium text-foreground mb-1">No completed assessments found</p>
             <p className="text-sm text-muted-foreground mb-5">
-              Complete an assessment first to enable personalized rehab sessions.
+              {patientCode
+                ? `No previous assessment found for patient code "${patientCode}". Complete an assessment for this patient first.`
+                : 'Complete an assessment first to enable personalized rehab sessions.'}
             </p>
             <Button variant="outline" className="w-full" onClick={() => onConfirm(null)}>
               Continue without baseline

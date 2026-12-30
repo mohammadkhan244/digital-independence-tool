@@ -195,6 +195,23 @@ const STEP_BY_STEP: Record<string, string[]> = {
   ],
 };
 
+/**
+ * Determines whether simulator hint overlays should be visible.
+ * Exported as a pure function so it can be unit-tested independently.
+ * Product rule: assessment and reassessment never show hints.
+ * Only rehabilitation shows hints, and only after a cue has been given.
+ */
+export function deriveEffectiveShowHint(
+  assessmentMode: AssessmentMode,
+  _difficultyMode: DifficultyMode,
+  rehabShowHint: boolean,
+): boolean {
+  const isRehabMode = assessmentMode === 'rehabilitation';
+  // Assessment and reassessment never show hints (product rule 1 & 2).
+  // In rehab the hint state is driven by the cue sequence only.
+  return isRehabMode ? rehabShowHint : false;
+}
+
 // Mode badge config
 const MODE_BADGE: Record<AssessmentMode, { label: string; cls: string }> = {
   assessment:    { label: 'Assessment Mode',   cls: 'bg-primary/10 text-primary' },
@@ -322,6 +339,7 @@ const Assessment: React.FC = () => {
   // â"€â"€ Mode selection (persists between ModeSelection and module entry) â"€â"€
   const [selectedMode, setSelectedMode] = useState<AssessmentMode | null>(null);
   const [baselineSessionId, setBaselineSessionId] = useState<string | undefined>(undefined);
+  const [selectedPatientCode, setSelectedPatientCode] = useState<string | undefined>(undefined);
   const [skipToMode, setSkipToMode] = useState<AssessmentMode | null>(null);
 
   const [showResumePrompt, setShowResumePrompt] = useState(false);
@@ -357,7 +375,6 @@ const Assessment: React.FC = () => {
   const stepIndex = context?.stepIndex ?? 0;
 
   const simpleMode = session?.difficultyMode === 'simple';
-  const showHints = simpleMode;
 
   const isDCModule = currentModule?.id === 'digital-comms';
   const isEHRModule = currentModule?.id === 'ehr';
@@ -398,8 +415,8 @@ const Assessment: React.FC = () => {
     return mods;
   }, [baselineAnalytics, baselineScoreMap, focusWeakOnly]);
 
-  // Effective showHint: in rehab, driven by cue count; otherwise simpleMode
-  const effectiveShowHint = isRehabMode ? rehabShowHint : showHints;
+  // Product rules 1 & 2: hints only in rehab, only after a cue is given.
+  const effectiveShowHint = deriveEffectiveShowHint(activeMode, session?.difficultyMode ?? 'simple', rehabShowHint);
 
   // Target contact for SMS: 'son' in reassessment, 'daughter' otherwise
   const targetContactId = isReassessMode ? 'son' : 'daughter';
@@ -722,13 +739,13 @@ const Assessment: React.FC = () => {
   const handleEnterSpecificModule = useCallback(
     (moduleIndex: number) => {
       if (!session) {
-        startAssessment(true, false, moduleIndex, selectedMode ?? 'assessment', baselineSessionId);
+        startAssessment(true, false, moduleIndex, selectedMode ?? 'assessment', baselineSessionId, selectedPatientCode);
       } else {
         jumpToModule(moduleIndex);
       }
       setShowModuleOverview(false);
     },
-    [session, startAssessment, jumpToModule, selectedMode, baselineSessionId],
+    [session, startAssessment, jumpToModule, selectedMode, baselineSessionId, selectedPatientCode],
   );
 
   const handleEnterModule = useCallback(() => {
@@ -776,6 +793,7 @@ const Assessment: React.FC = () => {
     setShowResumePrompt(false);
     resetAssessment();
     setSelectedMode(null);
+    setSelectedPatientCode(undefined);
     setIsAssessmentComplete(false);
   }, [resetAssessment]);
 
@@ -820,9 +838,10 @@ const Assessment: React.FC = () => {
   if (!savedProgressExists && !session && selectedMode === null) {
     return (
       <ModeSelection
-        onSelect={(mode, bsid) => {
+        onSelect={(mode, bsid, pcode) => {
           setSelectedMode(mode);
           setBaselineSessionId(bsid);
+          setSelectedPatientCode(pcode);
         }}
       />
     );
@@ -1137,15 +1156,18 @@ const Assessment: React.FC = () => {
 
           {!isModuleCompletePhase && (
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={toggleDifficulty}
-                className="gap-1 h-8 text-xs px-2"
-              >
-                <Sliders className="h-3 w-3" />
-                {simpleMode ? 'Simple' : 'Complex'}
-              </Button>
+              {/* Difficulty toggle: rehab only — product rule 2 */}
+              {isRehabMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleDifficulty}
+                  className="gap-1 h-8 text-xs px-2"
+                >
+                  <Sliders className="h-3 w-3" />
+                  {simpleMode ? 'Simple' : 'Complex'}
+                </Button>
+              )}
               <Button variant="outline" size="icon" onClick={restartModule} className="h-8 w-8">
                 <RotateCcw className="h-3.5 w-3.5" />
               </Button>
@@ -1175,19 +1197,6 @@ const Assessment: React.FC = () => {
           {/* Instruction card */}
           <div className="px-4 py-2.5 sm:py-3.5 max-w-2xl mx-auto">
             <p className="font-medium text-foreground text-sm sm:text-base leading-snug">{displayInstruction}</p>
-            {!isRehabMode && simpleMode && displayHint && (
-              <div className="mt-2 flex items-start gap-2 rounded-lg bg-primary/5 px-2.5 py-2">
-                <AlertTriangle className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
-                <p className="text-xs sm:text-sm text-muted-foreground flex-1 leading-snug">{displayHint}</p>
-                <button
-                  onClick={() => speak(displayHint)}
-                  className="shrink-0 p-0.5 text-primary/60 hover:text-primary transition-colors"
-                  title="Read hint aloud"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}
