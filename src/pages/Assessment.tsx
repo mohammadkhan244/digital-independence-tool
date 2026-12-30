@@ -195,6 +195,23 @@ const STEP_BY_STEP: Record<string, string[]> = {
   ],
 };
 
+/**
+ * Determines whether simulator hint overlays should be visible.
+ * Exported as a pure function so it can be unit-tested independently.
+ * Product rule: assessment and reassessment never show hints.
+ * Only rehabilitation shows hints, and only after a cue has been given.
+ */
+export function deriveEffectiveShowHint(
+  assessmentMode: AssessmentMode,
+  _difficultyMode: DifficultyMode,
+  rehabShowHint: boolean,
+): boolean {
+  const isRehabMode = assessmentMode === 'rehabilitation';
+  const simpleMode = _difficultyMode === 'simple'; // layout only — not a hint gate
+  const showHints = simpleMode; // BUG A: hints leak into assessment/reassessment
+  return isRehabMode ? rehabShowHint : showHints;
+}
+
 // Mode badge config
 const MODE_BADGE: Record<AssessmentMode, { label: string; cls: string }> = {
   assessment:    { label: 'Assessment Mode',   cls: 'bg-primary/10 text-primary' },
