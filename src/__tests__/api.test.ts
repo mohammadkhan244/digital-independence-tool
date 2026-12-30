@@ -19,14 +19,15 @@ vi.mock('@vercel/kv', () => ({
 // Import after mock is registered
 const { default: handler } = await import('../../api/sessions');
 
-function makeRequest(method: string, body?: unknown, search?: string): Request {
+function makeRequest(method: string, body?: unknown, search?: string, auth?: string): Request {
   const url = `https://example.com/api/sessions${search ?? ''}`;
+  const authHeaders = auth !== undefined ? { Authorization: `Bearer ${auth}` } : {};
   if (method === 'GET') {
-    return new Request(url, { method });
+    return new Request(url, { method, headers: { ...authHeaders } });
   }
   return new Request(url, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
     body: JSON.stringify(body),
   });
 }
@@ -131,5 +132,50 @@ describe('unsupported methods', () => {
   it('returns 405 for PATCH', async () => {
     const res = await handler(new Request('https://example.com/api/sessions', { method: 'PATCH' }));
     expect(res.status).toBe(405);
+  });
+});
+
+// ── Bug C — authentication gate ───────────────────────────────────────────────
+// These tests FAIL before the fix (handler has no auth check).
+// After the fix: when API_SECRET is set, any request without a valid
+// Bearer token is rejected with 401. When API_SECRET is unset the check
+// is skipped so existing un-authed tests continue to pass.
+
+describe('Bug C — API authentication', () => {
+  beforeEach(() => {
+    process.env.API_SECRET = 'test-secret';
+    kvStore.clear();
+    kvSets.clear();
+  });
+
+  afterEach(() => {
+    delete process.env.API_SECRET;
+  });
+
+  it('GET without Authorization header returns 401', async () => {
+    const res = await handler(makeRequest('GET'));
+    expect(res.status).toBe(401);
+  });
+
+  it('POST without Authorization header returns 401', async () => {
+    const res = await handler(makeRequest('POST', { session: baseSession }));
+    expect(res.status).toBe(401);
+  });
+
+  it('GET with wrong token returns 401', async () => {
+    const res = await handler(makeRequest('GET', undefined, undefined, 'wrong-token'));
+    expect(res.status).toBe(401);
+  });
+
+  it('GET with correct Bearer token returns 200', async () => {
+    const res = await handler(makeRequest('GET', undefined, undefined, 'test-secret'));
+    expect(res.status).toBe(200);
+  });
+
+  it('POST with correct Bearer token stores the session', async () => {
+    const res = await handler(makeRequest('POST', { session: baseSession }, undefined, 'test-secret'));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
   });
 });
