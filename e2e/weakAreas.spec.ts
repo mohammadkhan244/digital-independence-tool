@@ -10,13 +10,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('weak-areas filter toggle is present in rehab with a baseline', async ({ page }) => {
+  const PATIENT_CODE = 'P-WEAK';
   // Create a baseline with one weak module (< 75%)
   const weakBaseline = makeCompletedSession({
     id: 'weak-baseline',
-    participantId: 'P-WEAK',
+    participantId: PATIENT_CODE,
+    patientCode: PATIENT_CODE,
     assessmentMode: 'assessment',
     moduleResults: [
-      // Modify the digital-comms module to have a low score
       {
         moduleId: 'digital-comms',
         difficultyMode: 'simple',
@@ -87,43 +88,43 @@ test('weak-areas filter toggle is present in rehab with a baseline', async ({ pa
   await mockApiSessions(page, [weakBaseline]);
   await page.goto('/assessment');
   await seedSessions(page, [weakBaseline]);  // must be after goto so localStorage is accessible
-  await passPatientCodeScreen(page);
+
+  // Enter the patient code so the baseline picker filters to this session
+  const codeInput = page.getByTestId('patient-code-input');
+  await codeInput.fill(PATIENT_CODE);
+  await page.getByTestId('patient-code-continue').click();
 
   await page.getByRole('button', { name: /rehabilitation/i }).first().click();
-  // Pick the baseline session in the picker
-  const confirmBtn = page.getByRole('button', { name: /confirm|use this|select|continue/i });
-  if (await confirmBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-    await confirmBtn.click();
-  } else {
-    // If picker is a list, pick the first entry
-    const firstEntry = page.getByRole('radio').first();
-    if (await firstEntry.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await firstEntry.click();
-      await page.getByRole('button', { name: /confirm|continue|select/i }).first().click();
-    }
+  // Pick the first listed baseline session
+  const firstSession = page.getByRole('button', { name: /assessment|reassessment/i }).first();
+  if (await firstSession.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await firstSession.click();
   }
+  await page.getByRole('button', { name: /use as baseline/i }).click();
 
   // Module overview with baseline — weak-areas toggle should be present
   await expect(page.getByText(/focus on weak areas/i)).toBeVisible({ timeout: 5000 });
 });
 
 test('weak-areas filter hides modules above threshold', async ({ page }) => {
-  const baseline = makeCompletedSession({ id: 'full-baseline' });
+  const PATIENT_CODE = 'P-FULL';
+  const baseline = makeCompletedSession({ id: 'full-baseline', patientCode: PATIENT_CODE, participantId: PATIENT_CODE });
   await mockApiSessions(page, [baseline]);
   await page.goto('/assessment');
   await seedSessions(page, [baseline]);  // must be after goto so localStorage is accessible
-  await passPatientCodeScreen(page);
+
+  // Enter the patient code so the picker sees this session
+  await page.getByTestId('patient-code-input').fill(PATIENT_CODE);
+  await page.getByTestId('patient-code-continue').click();
 
   await page.getByRole('button', { name: /rehabilitation/i }).first().click();
-  const confirmBtn = page.getByRole('button', { name: /confirm|use this|select|continue/i });
-  if (await confirmBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-    await confirmBtn.click();
+  // Select the baseline session and confirm
+  const firstSession = page.getByRole('button', { name: /assessment|reassessment/i }).first();
+  if (await firstSession.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await firstSession.click();
+    await page.getByRole('button', { name: /use as baseline/i }).click();
   } else {
-    const firstEntry = page.getByRole('radio').first();
-    if (await firstEntry.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await firstEntry.click();
-      await page.getByRole('button', { name: /confirm|continue|select/i }).first().click();
-    }
+    await page.getByRole('button', { name: /skip|no baseline|continue without/i }).click();
   }
 
   const toggle = page.getByRole('switch', { name: /focus on weak/i });

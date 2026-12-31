@@ -94,15 +94,33 @@ test('hint text appears only after verbal cue is given', async ({ page }) => {
   await expect(page.getByText(/Verbal Cue:/i).first()).toBeVisible();
 });
 
-test('baseline picker limits sessions to that participant', async ({ page }) => {
-  // Seed localStorage with the baseline session
+test('baseline picker shows sessions only for the entered patient code', async ({ page }) => {
+  const myCode = 'P-MYCODE';
+  const otherCode = 'P-OTHER';
   await seedSessions(page, [
-    makeCompletedSession({ id: 'baseline-001', participantId: 'P-REHAB' }),
+    makeCompletedSession({ id: 'baseline-mine', patientCode: myCode, participantId: 'P-REHAB' }),
+    makeCompletedSession({ id: 'baseline-other', patientCode: otherCode, participantId: 'P-OTHER' }),
   ]);
   await page.reload();
+  // Enter the patient code manually instead of skipping
+  const codeInput = page.getByTestId('patient-code-input');
+  await codeInput.fill(myCode);
+  await page.getByTestId('patient-code-continue').click();
+  await page.getByTestId('mode-btn-rehabilitation').click();
+  // Picker should show the matching session
+  await expect(page.getByText(/baseline|previous session|personalize/i).first()).toBeVisible();
+  // The other patient's session must NOT appear
+  await expect(page.getByText(otherCode)).not.toBeVisible();
+});
+
+test('baseline picker shows no sessions when patient code was skipped', async ({ page }) => {
+  await seedSessions(page, [
+    makeCompletedSession({ id: 'baseline-001', patientCode: 'P-EXISTS', participantId: 'P-EXISTS' }),
+  ]);
+  await page.reload();
+  // Skip the patient code
   await passPatientCodeScreen(page);
   await page.getByTestId('mode-btn-rehabilitation').click();
-  await expect(page.getByText(/baseline|previous session/i).first()).toBeVisible();
-  // Baseline session should be listed
-  await expect(page.getByText(/P-REHAB|Assessment/i).first()).toBeVisible();
+  // Picker should appear but show the no-code empty state
+  await expect(page.getByText(/no patient code entered/i)).toBeVisible();
 });

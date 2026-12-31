@@ -111,14 +111,17 @@ const Dashboard: React.FC = () => {
   }, [hasLoaded, session]);
 
   // ── Derived values ────────────────────────────────────────────────────────
+  // Use patientCode when present, fall back to participantId for older sessions
+  const sessionDisplayId = (s: AssessmentSession) => s.patientCode || s.participantId;
+
   const participants = useMemo(
-    () => [...new Set(allSessions.map(s => s.participantId))].sort(),
+    () => [...new Set(allSessions.map(sessionDisplayId))].sort(),
     [allSessions],
   );
 
   const filteredSessions = useMemo(() => {
     return allSessions.filter(s => {
-      if (filterParticipant && s.participantId !== filterParticipant) return false;
+      if (filterParticipant && sessionDisplayId(s) !== filterParticipant) return false;
       if (filterMode && (s.assessmentMode ?? 'assessment') !== filterMode) return false;
       return true;
     });
@@ -149,7 +152,7 @@ const Dashboard: React.FC = () => {
     a.href = url;
     const d = new Date(activeSession.startTime);
     const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    a.download = `DIAL_${activeSession.participantId}_${activeSession.assessmentMode}_${dateStr}.csv`;
+    a.download = `DIAL_${activeSession.patientCode || activeSession.participantId}_${activeSession.assessmentMode}_${dateStr}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -206,7 +209,7 @@ const Dashboard: React.FC = () => {
             <div className="flex-1 min-w-0">
               <h1 className="font-semibold text-foreground leading-tight">DIAL Results</h1>
               <p className="text-xs text-muted-foreground truncate">
-                {activeSession ? `Participant ${activeSession.participantId}` : 'No session selected'}
+                {activeSession ? `Participant ${activeSession.patientCode || activeSession.participantId}` : 'No session selected'}
               </p>
             </div>
 

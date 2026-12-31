@@ -183,10 +183,10 @@ export const MessagesApp: React.FC<MessagesAppProps> = ({
           <div className="flex items-center gap-2">
             {!simpleMode && (
               <>
-                <button onClick={onMisclick} className="p-2 text-gray-500">
+                <button onClick={onMisclick} className="p-2 text-gray-500" aria-label="Attach photo">
                   <Camera className="h-6 w-6" />
                 </button>
-                <button onClick={onMisclick} className="p-2 text-gray-500">
+                <button onClick={onMisclick} className="p-2 text-gray-500" aria-label="Attach file">
                   <Paperclip className="h-6 w-6" />
                 </button>
               </>
@@ -207,13 +207,14 @@ export const MessagesApp: React.FC<MessagesAppProps> = ({
               />
             </div>
 
-            <button 
+            <button
               onClick={handleSend}
               disabled={!messageText.trim()}
+              aria-label="Send message"
               className={cn(
                 "flex items-center justify-center rounded-full p-3 transition-colors touch-target",
-                messageText.trim() 
-                  ? "bg-blue-500 text-white" 
+                messageText.trim()
+                  ? "bg-blue-500 text-white"
                   : "bg-gray-200 text-gray-400"
               )}
             >
@@ -239,13 +240,13 @@ export const MessagesApp: React.FC<MessagesAppProps> = ({
     <div className="flex h-full flex-col bg-white">
       {/* Header */}
       <div className="flex items-center justify-between border-b px-4 py-3">
-        <button onClick={onMisclick} className="text-blue-500">
+        <button onClick={onMisclick} className="text-blue-500" aria-label="Edit">
           <Edit className={cn(simpleMode ? "h-6 w-6" : "h-5 w-5")} />
         </button>
         <h1 className={cn("font-bold text-gray-900", simpleMode ? "text-xl" : "text-lg")}>
           Messages
         </h1>
-        <button onClick={onMisclick} className="text-blue-500 touch-target">
+        <button onClick={onMisclick} className="text-blue-500 touch-target" aria-label="Compose">
           <Edit className={cn(simpleMode ? "h-6 w-6" : "h-5 w-5")} />
         </button>
       </div>

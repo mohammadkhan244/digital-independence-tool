@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, CheckCircle2, Clock, BarChart2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { loadAllSessions } from '@/hooks/useAssessmentPersistence';
+import { loadAllSessions, filterSessionsByPatientCode } from '@/hooks/useAssessmentPersistence';
 import { computeAnalytics } from '@/hooks/useAssessment';
 
 interface BaselineSessionPickerProps {
@@ -15,13 +15,13 @@ export const BaselineSessionPicker: React.FC<BaselineSessionPickerProps> = ({ on
   const [selected, setSelected] = useState<string | null>(null);
 
   const sessions = useMemo(() => {
-    const all = loadAllSessions()
-      .filter(s => (s.assessmentMode === 'assessment' || s.assessmentMode === 'reassessment') && !!s.endTime)
-      .sort((a, b) => b.startTime - a.startTime);
-    if (patientCode) {
-      return all.filter(s => s.patientCode === patientCode);
-    }
-    return all;
+    if (!patientCode) return [];
+    return filterSessionsByPatientCode(
+      loadAllSessions().filter(
+        s => (s.assessmentMode === 'assessment' || s.assessmentMode === 'reassessment') && !!s.endTime,
+      ),
+      patientCode,
+    ).sort((a, b) => b.startTime - a.startTime);
   }, [patientCode]);
 
   const sessionAnalytics = useMemo(() => {
@@ -66,7 +66,7 @@ export const BaselineSessionPicker: React.FC<BaselineSessionPickerProps> = ({ on
             <p className="text-sm text-muted-foreground mb-5">
               {patientCode
                 ? `No previous assessment found for patient code "${patientCode}". Complete an assessment for this patient first.`
-                : 'Complete an assessment first to enable personalized rehab sessions.'}
+                : 'No patient code entered — complete an assessment with a patient code to enable personalized rehab sessions.'}
             </p>
             <Button variant="outline" className="w-full" onClick={() => onConfirm(null)}>
               Continue without baseline

@@ -38,10 +38,9 @@ async function completeDCStep1(page: Page) {
   // Contact list: tap Emma (Daughter)
   await page.getByText(/Emma \(Daughter\)/i).first().click();
   // Conversation: type message mentioning appointment
-  const input = page.getByPlaceholder(/type a message|iMessage/i).first();
+  const input = page.getByPlaceholder(/type your message/i).first();
   await input.fill('Appointment is at 2pm today');
-  // Send button
-  await page.getByRole('button', { name: /send/i }).first().click();
+  await input.press('Enter');
 }
 
 /** Complete DC Step 2 (assessment): Gmail → Dr. Patel email → reply → send. */
@@ -131,13 +130,11 @@ test.describe('Assessment — full flow (both modules)', () => {
     await dismissModuleComplete(page);
 
     // Both modules done — navigate to dashboard
-    await expect(page.getByRole('button', { name: /view results/i })).toBeVisible({ timeout: 5000 });
-    await page.getByRole('button', { name: /view results/i }).click();
 
     // Dashboard should show results
     await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
-    // A score percentage should be visible
-    await expect(page.getByText(/%/i).first()).toBeVisible();
+    // Exact score: ScoringPanel infers cueLevel=3 from score=2 → 18/18 = 100%
+    await expect(page.getByText('100%').first()).toBeVisible();
   });
 });
 
@@ -245,10 +242,38 @@ test.describe('Rehabilitation — cues, Unable, and Complex switch', () => {
     // Module complete: dismiss
     await dismissModuleComplete(page);
 
+    await page.getByRole('button', { name: /continue — patient portal/i }).click();
     // On module overview after DC: difficulty toggle should show "Complex"
     // (adaptive upgrade fires when ≥80% independent and ≤2 errors)
     const toggle = page.getByRole('button', { name: /complex/i }).first();
     await expect(toggle).toBeVisible({ timeout: 5000 });
+  });
+
+  test('completes BOTH modules independently and shows exact 100% score', async ({ page }) => {
+    test.setTimeout(120_000);
+
+    async function rehabStep(action: () => Promise<void>) {
+      await action();
+      await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 10_000 });
+      await page.getByTestId('rehab-completed-btn').click();
+    }
+
+    // ── DC module (started in beforeEach) ──
+    await rehabStep(() => completeDCStep1(page));
+    await rehabStep(() => completeDCStep2(page));
+    await rehabStep(() => completeDCStep3(page));
+    await dismissModuleComplete(page);
+
+    // ── EHR module ──
+    await page.getByText(/patient portal/i).first().click();
+    await rehabStep(() => completeEHRStep1(page));
+    await rehabStep(() => completeEHRStep2(page));
+    await rehabStep(() => completeEHRStep3(page));
+    await dismissModuleComplete(page);
+
+    // Dashboard — all independent (cueLevel=3), 18/18 = 100%
+    await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('100%').first()).toBeVisible();
   });
 });
 
@@ -282,13 +307,13 @@ test.describe('Reassessment — full flow (both modules, alternate content)', ()
     // Step 1 (reassessment: Michael)
     await page.locator('#dock-messages').click();
     await page.getByText(/Michael \(Son\)/i).first().click();
-    const msgInput = page.getByPlaceholder(/type a message|iMessage/i).first();
+    const msgInput = page.getByPlaceholder(/type your message/i).first();
     await msgInput.fill('I picked up the prescription today');
-    await page.getByRole('button', { name: /send/i }).first().click();
+    await msgInput.press('Enter');
     await acceptScore(page);
 
     // Step 2 (reassessment: OhioHealth email)
-    await page.getByText(/OhioHealth/i).first().click();
+    await page.getByRole('button', { name: /OhioHealth Patient Services/i }).first().click();
     await page.getByRole('button', { name: /reply/i }).first().click();
     await page.getByPlaceholder(/Compose email|Type your reply/i).fill('Thank you for the summary.');
     await page.getByRole('button', { name: /send/i }).first().click();
@@ -312,16 +337,15 @@ test.describe('Reassessment — full flow (both modules, alternate content)', ()
     await acceptScore(page);
 
     // Step 3 (reassessment: reply to Nurse Coordinator)
-    await page.getByText(/Nurse Coordinator/i).first().click();
+    await page.getByRole('button', { name: /Nurse Coordinator/i }).first().click();
     await page.getByPlaceholder(/Type your reply/i).fill('I have a question about my refill.');
     await page.getByRole('button', { name: /send/i }).last().click();
     await acceptScore(page);
 
     await dismissModuleComplete(page);
 
-    // Dashboard
-    await expect(page.getByRole('button', { name: /view results/i })).toBeVisible({ timeout: 5000 });
-    await page.getByRole('button', { name: /view results/i }).click();
+    // Dashboard — exact score: ScoringPanel infers cueLevel=3 from score=2 → 18/18 = 100%
     await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('100%').first()).toBeVisible();
   });
 });

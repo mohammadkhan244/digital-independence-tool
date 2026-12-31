@@ -25,7 +25,7 @@ test('shows analytics when a completed session exists', async ({ page }) => {
   await page.reload();
   await expect(page.getByText(/DIAL Results/i)).toBeVisible();
   // Session info should show the participant
-  await expect(page.getByText(/P-DASH/i)).toBeVisible();
+  await expect(page.getByText('Participant P-DASH')).toBeVisible();
 });
 
 test('participant filter narrows session list', async ({ page }) => {
@@ -38,7 +38,7 @@ test('participant filter narrows session list', async ({ page }) => {
   await expect(page.getByText(/P-AAA|P-BBB/i).first()).toBeVisible();
   // Filter to P-AAA
   await page.locator('select').first().selectOption('P-AAA');
-  await expect(page.getByText(/P-AAA/)).toBeVisible();
+  await expect(page.getByText('Participant P-AAA')).toBeVisible();
 });
 
 test('mode filter shows only matching sessions', async ({ page }) => {
@@ -50,7 +50,7 @@ test('mode filter shows only matching sessions', async ({ page }) => {
   // Filter to rehabilitation
   const modeSelect = page.locator('select').nth(1);
   await modeSelect.selectOption('rehabilitation');
-  await expect(page.getByText(/rehabilitation/i)).toBeVisible();
+  await expect(page.getByText(/showing session 1 of 1 · rehabilitation mode/i)).toBeVisible();
 });
 
 test('CSV export button is present and enabled when session selected', async ({ page }) => {
@@ -82,7 +82,7 @@ test('API offline: dashboard still loads from localStorage', async ({ page }) =>
   await seedSessions(page, [session]);
   await page.reload();
   // Should still show data from localStorage despite API failure
-  await expect(page.getByText(/P-OFFLINE/i)).toBeVisible();
+  await expect(page.getByText('Participant P-OFFLINE')).toBeVisible();
 });
 
 test('no uncaught errors on dashboard with empty session history', async ({ page }) => {
