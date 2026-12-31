@@ -116,6 +116,20 @@ const createEmptyStepResult = (stepId: string): StepResult => ({
   timestamp: Date.now(),
 });
 
+/** Pure adaptive-difficulty decision — exported for unit testing. */
+export function computeNewDifficultyMode(
+  currentMode: DifficultyMode,
+  assessmentMode: string,
+  adaptiveModeEnabled: boolean,
+  moduleResult: ModuleResult,
+): DifficultyMode {
+  if (!adaptiveModeEnabled) return currentMode;
+  if (assessmentMode !== 'rehabilitation') return currentMode;
+  const totalErrors = Object.values(moduleResult.errorsByType).reduce((a, b) => a + b, 0);
+  if (moduleResult.independentStepsPercentage >= 80 && totalErrors <= 2) return 'complex';
+  return currentMode;
+}
+
 export const useAssessment = () => {
   const [session, setSession] = useState<AssessmentSession | null>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -333,21 +347,17 @@ export const useAssessment = () => {
       }
     }
 
-    // Adaptive difficulty — rehabilitation only (product rule 2).
-    // Computed before building updatedSession so the single setSession call
-    // below captures the new mode and saveProgress stores it correctly.
+    // Adaptive difficulty — computed before building updatedSession so the
+    // single setSession call captures the new mode (fixes Bug B).
     let newDifficultyMode = session.difficultyMode;
-    if (
-      isLastStep &&
-      !isLastModule &&
-      session.assessmentMode === 'rehabilitation' &&
-      session.adaptiveModeEnabled
-    ) {
+    if (isLastStep && !isLastModule) {
       const finishedModule = updatedModuleResults.find(m => m.moduleId === currentModule.id)!;
-      const totalErrors = Object.values(finishedModule.errorsByType).reduce((a, b) => a + b, 0);
-      if (finishedModule.independentStepsPercentage >= 80 && totalErrors <= 2) {
-        newDifficultyMode = 'complex';
-      }
+      newDifficultyMode = computeNewDifficultyMode(
+        session.difficultyMode,
+        session.assessmentMode ?? 'assessment',
+        session.adaptiveModeEnabled,
+        finishedModule,
+      );
     }
 
     const updatedSession: AssessmentSession = {
@@ -521,7 +531,7 @@ export const useAssessment = () => {
     // This would be populated with actual AOI regions from the UI
     const aoiMap = {
       version: ASSESSMENT_VERSION,
-      regions: [] as any[],
+      regions: [] as unknown[],
       events: eyeTrackingEvents.current,
     };
     return JSON.stringify(aoiMap, null, 2);

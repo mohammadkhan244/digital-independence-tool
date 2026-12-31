@@ -263,7 +263,7 @@ const DemoPointer: React.FC<DemoPointerProps> = ({ stepKey, onDone }) => {
       setTimeout(() => onDoneRef.current(), 2300), // done â†’ reset sim
     ];
     return () => timers.forEach(clearTimeout);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const px = phase === 0 ? 50 : ex;
   const py = phase === 0 ? 50 : ey;
@@ -429,6 +429,14 @@ const Assessment: React.FC = () => {
     : undefined;
 
   // â"€â"€ Resume prompt â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
+  // Sync selectedPatientCode from a resumed session so "New Rehab Session"
+  // passes the correct code to BaselineSessionPicker after a page reload.
+  useEffect(() => {
+    if (session?.patientCode) {
+      setSelectedPatientCode(session.patientCode);
+    }
+  }, [session?.patientCode]);
+
   useEffect(() => {
     if (!isRunning && !session && savedProgressExists) {
       setShowResumePrompt(true);
@@ -465,6 +473,7 @@ const Assessment: React.FC = () => {
         case 'ehr-step3': setMyChartScreen('messages'); break;
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentModule?.id, currentStep?.id]);
 
   // â"€â"€ Rehab: success flash when task completes â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
@@ -825,9 +834,10 @@ const Assessment: React.FC = () => {
   if (!savedProgressExists && !session && selectedMode === null && skipToMode === 'rehabilitation') {
     return (
       <BaselineSessionPicker
+        patientCode={selectedPatientCode}
         onConfirm={(bsid) => {
           setSelectedMode('rehabilitation');
-          setBaselineSessionId(bsid);
+          setBaselineSessionId(bsid ?? undefined);
           setSkipToMode(null);
         }}
         onCancel={() => setSkipToMode(null)}

@@ -1,29 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { AssessmentSession } from '@/types/assessment';
 import { eadlModules } from '@/data/modules';
-
-// Duplicated from Dashboard.tsx — same logic, tested in isolation
-function buildSessionCSV(s: AssessmentSession): string {
-  const rows = ['Module,Step,Score,AutomatedScore,Overridden,TimeToCompletion,Misclicks,Backtracks,Abandoned,Errors'];
-  s.moduleResults.forEach(result => {
-    const def = eadlModules.find(m => m.id === result.moduleId);
-    result.stepResults.forEach(step => {
-      rows.push([
-        def?.name || result.moduleId,
-        step.stepId,
-        step.score,
-        step.automatedScore,
-        step.overridden,
-        step.timeToCompletion,
-        step.misclicks,
-        step.backtracks,
-        step.abandoned,
-        step.errors.join(';'),
-      ].join(','));
-    });
-  });
-  return rows.join('\n');
-}
+import { buildSessionCSV } from '@/pages/Dashboard';
 
 function makeCompletedSession(): AssessmentSession {
   const module = eadlModules[0];

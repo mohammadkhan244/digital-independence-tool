@@ -63,7 +63,7 @@ export function saveResults(session: AssessmentSession): void {
       JSON.stringify({ session, savedAt: new Date().toISOString() }),
     );
     upsertToAllSessions(session);
-  } catch {}
+  } catch { /* ignore quota/storage errors */ }
 
   // Fire-and-forget to KV — localStorage is the offline fallback
   postSessionToApi(session);
@@ -98,7 +98,7 @@ function upsertToAllSessions(session: AssessmentSession): void {
       all.push(session);
     }
     localStorage.setItem(ALL_SESSIONS_KEY, JSON.stringify(all));
-  } catch {}
+  } catch { /* ignore quota/storage errors */ }
 }
 
 export function loadAllSessions(): AssessmentSession[] {
@@ -134,7 +134,7 @@ export function mergeApiSessionsToLocal(apiSessions: AssessmentSession[]): void 
     if (changed) {
       localStorage.setItem(ALL_SESSIONS_KEY, JSON.stringify(local));
     }
-  } catch {}
+  } catch { /* ignore quota/storage errors */ }
 }
 
 // ── Patient code — non-identifying label auto-filled on the next session ─────
@@ -144,7 +144,7 @@ const LAST_PATIENT_CODE_KEY = 'eadl_last_patient_code';
 export function saveLastPatientCode(code: string): void {
   try {
     localStorage.setItem(LAST_PATIENT_CODE_KEY, code);
-  } catch {}
+  } catch { /* ignore quota/storage errors */ }
 }
 
 export function loadLastPatientCode(): string | null {
@@ -153,6 +153,13 @@ export function loadLastPatientCode(): string | null {
   } catch {
     return null;
   }
+}
+
+export function filterSessionsByPatientCode(
+  sessions: AssessmentSession[],
+  code: string,
+): AssessmentSession[] {
+  return sessions.filter(s => s.patientCode === code);
 }
 
 // ── Vercel KV API — fire-and-forget POST, best-effort GET ────────────────────
