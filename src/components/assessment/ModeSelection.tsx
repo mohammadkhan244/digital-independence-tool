@@ -4,7 +4,6 @@ import { AssessmentMode } from '@/types/assessment';
 import { ClipboardCheck, Activity, RefreshCw, ArrowRight, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BaselineSessionPicker } from './BaselineSessionPicker';
-import { loadLastPatientCode } from '@/hooks/useAssessmentPersistence';
 
 interface ModeSelectionProps {
   onSelect: (mode: AssessmentMode, baselineSessionId?: string, patientCode?: string) => void;
@@ -48,9 +47,14 @@ const MODES: {
   },
 ];
 
+function generatePatientCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return 'P-' + Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
 export const ModeSelection: React.FC<ModeSelectionProps> = ({ onSelect }) => {
   const [step, setStep] = useState<'enter-code' | 'pick-mode' | 'pick-baseline'>('enter-code');
-  const [patientCode, setPatientCode] = useState(() => loadLastPatientCode() ?? '');
+  const [patientCode, setPatientCode] = useState(() => generatePatientCode());
 
   const handleModeClick = (id: AssessmentMode) => {
     if (id === 'rehabilitation') {
@@ -80,8 +84,8 @@ export const ModeSelection: React.FC<ModeSelectionProps> = ({ onSelect }) => {
             </div>
             <h1 className="text-2xl font-bold text-foreground mb-2">Patient Code</h1>
             <p className="text-muted-foreground text-sm">
-              Enter a non-identifying label for this patient (e.g. initials + DOB digits: JD0412).
-              This links sessions so the baseline picker shows only this patient's history.
+              A random code has been generated for this patient. Keep it or type your own.
+              The code links sessions so the baseline picker shows only this patient's history.
             </p>
           </div>
 
@@ -96,7 +100,7 @@ export const ModeSelection: React.FC<ModeSelectionProps> = ({ onSelect }) => {
                 type="text"
                 value={patientCode}
                 onChange={(e) => setPatientCode(e.target.value.toUpperCase())}
-                placeholder="e.g. JD0412"
+                placeholder="Patient code"
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-mono tracking-widest placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/40"
                 maxLength={20}
                 autoComplete="off"
@@ -152,6 +156,7 @@ export const ModeSelection: React.FC<ModeSelectionProps> = ({ onSelect }) => {
           {MODES.map(({ id, title, description, Icon, border, iconBg, iconColor }) => (
             <button
               key={id}
+              data-testid={`mode-btn-${id}`}
               onClick={() => handleModeClick(id)}
               className={cn(
                 'w-full flex items-center gap-4 rounded-xl border-2 bg-card p-5 text-left transition-all active:scale-[0.99]',

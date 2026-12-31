@@ -57,6 +57,7 @@ export const TherapistPanel: React.FC<TherapistPanelProps> = ({
             </p>
             <div className="flex gap-3">
               <button
+                data-testid="rehab-completed-btn"
                 onClick={onConfirmCompleted}
                 className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
               >
@@ -64,6 +65,7 @@ export const TherapistPanel: React.FC<TherapistPanelProps> = ({
                 Completed
               </button>
               <button
+                data-testid="rehab-unable-btn"
                 onClick={onMarkUnable}
                 className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-800"
               >

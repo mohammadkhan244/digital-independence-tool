@@ -1,0 +1,327 @@
+/**
+ * E2E: Full module flows — complete both modules end-to-end in each mode.
+ *
+ * Tests:
+ *   • Assessment: both modules, verify scores reach dashboard
+ *   • Rehabilitation: all 4 cues, Unable path, manual Complex switch
+ *   • Reassessment: both modules, alternate content verified
+ */
+import { test, expect, Page } from '@playwright/test';
+import {
+  failOnPageError,
+  mockApiSessions,
+  passPatientCodeScreen,
+  bypassFontSizeSetup,
+} from './helpers';
+
+// ── Shared helpers ────────────────────────────────────────────────────────────
+
+/** Wait for and click the "Accept & Continue" button after simulator fires. */
+async function acceptScore(page: Page) {
+  await expect(page.getByRole('button', { name: /accept.*continue/i })).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: /accept.*continue/i }).click();
+}
+
+/** After a module ends: dismiss congrats + submit empty open-ended answer. */
+async function dismissModuleComplete(page: Page) {
+  await expect(page.getByRole('button', { name: /answer question/i })).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: /answer question/i }).click();
+  // Open-ended question: click Continue without typing
+  await expect(page.getByRole('button', { name: /continue/i }).first()).toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: /continue/i }).first().click();
+}
+
+/** Complete DC Step 1 (assessment): Messages → Emma → send message. */
+async function completeDCStep1(page: Page) {
+  // Click Messages in dock (home screen)
+  await page.locator('#dock-messages').click();
+  // Contact list: tap Emma (Daughter)
+  await page.getByText(/Emma \(Daughter\)/i).first().click();
+  // Conversation: type message mentioning appointment
+  const input = page.getByPlaceholder(/type a message|iMessage/i).first();
+  await input.fill('Appointment is at 2pm today');
+  // Send button
+  await page.getByRole('button', { name: /send/i }).first().click();
+}
+
+/** Complete DC Step 2 (assessment): Gmail → Dr. Patel email → reply → send. */
+async function completeDCStep2(page: Page) {
+  // Gmail inbox shows; tap the target email
+  await page.getByText(/Dr\. Patel|Patel'?s Office/i).first().click();
+  // Thread view: tap Reply
+  await page.getByRole('button', { name: /reply/i }).first().click();
+  // Compose: type reply
+  await page.getByPlaceholder(/Compose email|Type your reply/i).fill("I'll confirm my attendance.");
+  // Send
+  await page.getByRole('button', { name: /send/i }).first().click();
+}
+
+/** Complete DC Step 3 (assessment): Telehealth mute button. */
+async function completeDCStep3(page: Page) {
+  await page.getByTestId('telehealth-mute-btn').click();
+}
+
+/** Complete EHR Step 1 (assessment): Results → CBC. */
+async function completeEHRStep1(page: Page) {
+  await page.getByText(/Complete Blood Count \(CBC\)/i).first().click();
+}
+
+/** Complete EHR Step 2 (assessment): Appointments → expand card. */
+async function completeEHRStep2(page: Page) {
+  // Appointment card — click to expand
+  await page.getByText(/Dr\. Sarah Patel/i).first().click();
+}
+
+/** Complete EHR Step 3 (assessment): Messages → New Message → send. */
+async function completeEHRStep3(page: Page) {
+  await page.getByRole('button', { name: /new message/i }).click();
+  await page.getByPlaceholder(/Type your message/i).fill('Question about my medication');
+  await page.getByRole('button', { name: /send/i }).last().click();
+}
+
+// ── Assessment full flow ──────────────────────────────────────────────────────
+
+test.describe('Assessment — full flow (both modules)', () => {
+  test.beforeEach(async ({ page }) => {
+    failOnPageError(page);
+    await bypassFontSizeSetup(page);
+    await mockApiSessions(page);
+    await page.goto('/assessment');
+    await passPatientCodeScreen(page);
+  });
+
+  test('completes DC and EHR modules, then reaches dashboard with scores', async ({ page }) => {
+    test.setTimeout(90_000);
+
+    // ── Enter assessment mode ──
+    await page.getByTestId('mode-btn-assessment').click();
+
+    // ── Digital Communications module ──
+    await page.getByText(/digital communications/i).first().click();
+
+    // Step 1
+    await completeDCStep1(page);
+    await acceptScore(page);
+
+    // Step 2
+    await completeDCStep2(page);
+    await acceptScore(page);
+
+    // Step 3
+    await completeDCStep3(page);
+    await acceptScore(page);
+
+    await dismissModuleComplete(page);
+
+    // ── Patient Portal / EHR module ──
+    await page.getByText(/patient portal/i).first().click();
+
+    // Step 1
+    await completeEHRStep1(page);
+    await acceptScore(page);
+
+    // Step 2
+    await completeEHRStep2(page);
+    await acceptScore(page);
+
+    // Step 3
+    await completeEHRStep3(page);
+    await acceptScore(page);
+
+    await dismissModuleComplete(page);
+
+    // Both modules done — navigate to dashboard
+    await expect(page.getByRole('button', { name: /view results/i })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: /view results/i }).click();
+
+    // Dashboard should show results
+    await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
+    // A score percentage should be visible
+    await expect(page.getByText(/%/i).first()).toBeVisible();
+  });
+});
+
+// ── Rehabilitation full flow ──────────────────────────────────────────────────
+
+test.describe('Rehabilitation — cues, Unable, and Complex switch', () => {
+  test.beforeEach(async ({ page }) => {
+    failOnPageError(page);
+    await bypassFontSizeSetup(page);
+    await mockApiSessions(page);
+    await page.goto('/assessment');
+    await passPatientCodeScreen(page);
+    await page.getByTestId('mode-btn-rehabilitation').click();
+    // Skip baseline
+    const skipBtn = page.getByRole('button', { name: /skip|no baseline|continue without/i });
+    if (await skipBtn.isVisible({ timeout: 3000 }).catch(() => false)) await skipBtn.click();
+    // Enter DC module
+    await page.getByText(/digital communications/i).first().click();
+  });
+
+  test('all 4 cues appear in sequence: Verbal → Visual → Demo → Step-by-Step', async ({ page }) => {
+    // Cue 1 — Verbal
+    await expect(page.getByRole('button', { name: /verbal cue/i })).toBeVisible();
+    await page.getByRole('button', { name: /verbal cue/i }).click();
+    await expect(page.getByText(/1 cue/i).first()).toBeVisible();
+
+    // Cue 2 — Visual Highlight
+    await expect(page.getByRole('button', { name: /visual highlight/i })).toBeVisible();
+    await page.getByRole('button', { name: /visual highlight/i }).click();
+    await expect(page.getByText(/2 cues/i).first()).toBeVisible();
+
+    // Cue 3 — Demonstration
+    await expect(page.getByRole('button', { name: /demonstration/i })).toBeVisible();
+    await page.getByRole('button', { name: /demonstration/i }).click();
+    await expect(page.getByText(/3 cues/i).first()).toBeVisible();
+
+    // Cue 4 — Step-by-Step
+    await expect(page.getByRole('button', { name: /step.by.step/i })).toBeVisible();
+    await page.getByRole('button', { name: /step.by.step/i }).click();
+    await expect(page.getByText(/4 cues/i).first()).toBeVisible();
+
+    // After 4 cues: Mark Unable button appears (all cues given)
+    await expect(page.getByRole('button', { name: /mark unable/i })).toBeVisible();
+  });
+
+  test('Unable path: Mark Unable records the step and advances', async ({ page }) => {
+    // Give all 4 cues
+    for (let i = 0; i < 4; i++) {
+      const btn = page.getByRole('button', {
+        name: /(verbal cue|visual highlight|demonstration|step.by.step)/i,
+      });
+      if (await btn.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await btn.click();
+      }
+    }
+    // Mark Unable
+    await page.getByRole('button', { name: /mark unable/i }).click();
+    // Should advance: step 2 instruction visible or cue count resets
+    await expect(page.getByText(/step 2 of/i).first()).toBeVisible({ timeout: 5000 });
+  });
+
+  test('completing step independently: Completed button in TherapistPanel', async ({ page }) => {
+    // Complete the simulator task (DC step 1) without giving any cues
+    await completeDCStep1(page);
+    // Therapist panel should now show "Completed" button
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 5000 });
+    await page.getByTestId('rehab-completed-btn').click();
+    // Advance to step 2
+    await expect(page.getByText(/step 2 of/i).first()).toBeVisible({ timeout: 5000 });
+  });
+
+  test('manual Complex switch: difficulty toggle changes label', async ({ page }) => {
+    // Difficulty toggle is visible in rehab mode
+    const toggle = page.getByRole('button', { name: /simple|complex/i }).first();
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toContainText(/simple/i);
+
+    // Click to switch to Complex
+    await toggle.click();
+    await expect(toggle).toContainText(/complex/i);
+
+    // Switch back
+    await toggle.click();
+    await expect(toggle).toContainText(/simple/i);
+  });
+
+  test('completing all DC steps independently triggers Complex upgrade', async ({ page }) => {
+    test.setTimeout(60_000);
+
+    // Step 1 — independent (no cues)
+    await completeDCStep1(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 8000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    // Step 2 — independent
+    await completeDCStep2(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 8000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    // Step 3 — independent
+    await completeDCStep3(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 8000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    // Module complete: dismiss
+    await dismissModuleComplete(page);
+
+    // On module overview after DC: difficulty toggle should show "Complex"
+    // (adaptive upgrade fires when ≥80% independent and ≤2 errors)
+    const toggle = page.getByRole('button', { name: /complex/i }).first();
+    await expect(toggle).toBeVisible({ timeout: 5000 });
+  });
+});
+
+// ── Reassessment full flow ────────────────────────────────────────────────────
+
+test.describe('Reassessment — full flow (both modules, alternate content)', () => {
+  test.beforeEach(async ({ page }) => {
+    failOnPageError(page);
+    await bypassFontSizeSetup(page);
+    await mockApiSessions(page);
+    await page.goto('/assessment');
+    await passPatientCodeScreen(page);
+  });
+
+  test('reassessment DC step 1 uses Michael (Son) not Emma (Daughter)', async ({ page }) => {
+    await page.getByTestId('mode-btn-reassessment').click();
+    await page.getByText(/digital communications/i).first().click();
+    // Instruction should reference Michael/Son
+    await expect(page.getByText(/michael|son/i).first()).toBeVisible();
+    await expect(page.getByText(/emma|daughter/i)).not.toBeVisible();
+  });
+
+  test('completes DC and EHR modules in reassessment, then reaches dashboard', async ({ page }) => {
+    test.setTimeout(90_000);
+
+    await page.getByTestId('mode-btn-reassessment').click();
+
+    // ── Digital Communications module ──
+    await page.getByText(/digital communications/i).first().click();
+
+    // Step 1 (reassessment: Michael)
+    await page.locator('#dock-messages').click();
+    await page.getByText(/Michael \(Son\)/i).first().click();
+    const msgInput = page.getByPlaceholder(/type a message|iMessage/i).first();
+    await msgInput.fill('I picked up the prescription today');
+    await page.getByRole('button', { name: /send/i }).first().click();
+    await acceptScore(page);
+
+    // Step 2 (reassessment: OhioHealth email)
+    await page.getByText(/OhioHealth/i).first().click();
+    await page.getByRole('button', { name: /reply/i }).first().click();
+    await page.getByPlaceholder(/Compose email|Type your reply/i).fill('Thank you for the summary.');
+    await page.getByRole('button', { name: /send/i }).first().click();
+    await acceptScore(page);
+
+    // Step 3 (reassessment: turn camera ON)
+    await page.getByTestId('telehealth-camera-btn').click();
+    await acceptScore(page);
+
+    await dismissModuleComplete(page);
+
+    // ── EHR module ──
+    await page.getByText(/patient portal/i).first().click();
+
+    // Step 1 (reassessment: Lipid Panel)
+    await page.getByText(/Lipid Panel/i).first().click();
+    await acceptScore(page);
+
+    // Step 2 (reassessment: Dr. James Okafor appointment)
+    await page.getByText(/Dr\. James Okafor/i).first().click();
+    await acceptScore(page);
+
+    // Step 3 (reassessment: reply to Nurse Coordinator)
+    await page.getByText(/Nurse Coordinator/i).first().click();
+    await page.getByPlaceholder(/Type your reply/i).fill('I have a question about my refill.');
+    await page.getByRole('button', { name: /send/i }).last().click();
+    await acceptScore(page);
+
+    await dismissModuleComplete(page);
+
+    // Dashboard
+    await expect(page.getByRole('button', { name: /view results/i })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: /view results/i }).click();
+    await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
+  });
+});

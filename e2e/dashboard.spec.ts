@@ -3,10 +3,11 @@
  * and offline API behaviour.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions } from './helpers';
+import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions, bypassFontSizeSetup } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   failOnPageError(page);
+  await bypassFontSizeSetup(page);
 });
 
 test('shows "Results Not Found" when no sessions exist', async ({ page }) => {

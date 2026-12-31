@@ -16,6 +16,7 @@ import {
   loadAllSessions,
   saveLastPatientCode,
   loadLastPatientCode,
+  filterSessionsByPatientCode,
 } from '@/hooks/useAssessmentPersistence';
 import { eadlModules } from '@/data/modules';
 import type { AssessmentSession } from '@/types/assessment';
@@ -137,13 +138,9 @@ describe('Bug D — filterSessionsByPatientCode', () => {
       },
     ];
 
-    // The filtering logic (extracted for testability)
-    const filterByCode = (ss: AssessmentSession[], code: string) =>
-      ss.filter(s => s.patientCode === code);
-
-    expect(filterByCode(sessions, 'JD0412').map(s => s.id)).toEqual(['a']);
-    expect(filterByCode(sessions, 'AB9901').map(s => s.id)).toEqual(['b']);
-    expect(filterByCode(sessions, 'NOBODY')).toHaveLength(0);
+    expect(filterSessionsByPatientCode(sessions, 'JD0412').map(s => s.id)).toEqual(['a']);
+    expect(filterSessionsByPatientCode(sessions, 'AB9901').map(s => s.id)).toEqual(['b']);
+    expect(filterSessionsByPatientCode(sessions, 'NOBODY')).toHaveLength(0);
   });
 
   it('sessions without patientCode are treated as unlinked (not in any patient filter)', () => {
@@ -157,10 +154,7 @@ describe('Bug D — filterSessionsByPatientCode', () => {
       },
     ];
 
-    const filterByCode = (ss: AssessmentSession[], code: string) =>
-      ss.filter(s => s.patientCode === code);
-
     // Old sessions don't match any code
-    expect(filterByCode(sessions, 'JD0412')).toHaveLength(0);
+    expect(filterSessionsByPatientCode(sessions, 'JD0412')).toHaveLength(0);
   });
 });

@@ -291,7 +291,7 @@ export const MyChartPortal: React.FC<MyChartPortalProps> = ({
                     'overflow-hidden rounded-xl border bg-white shadow-sm transition-all',
                     result.isRecent && showHint && 'ring-2 ring-offset-1',
                   )}
-                  style={result.isRecent && showHint ? { ringColor: MYCHART_TEAL } : {}}
+                  style={result.isRecent && showHint ? { '--tw-ring-color': MYCHART_TEAL } as React.CSSProperties : {}}
                 >
                   <button
                     onClick={() => handleOpenResult(result.id)}
@@ -675,7 +675,7 @@ export const MyChartPortal: React.FC<MyChartPortalProps> = ({
                       'flex-1 resize-none bg-white px-4 py-3 text-sm text-gray-800 outline-none placeholder:text-gray-400',
                       showHint && !messageBody && 'ring-2 ring-inset',
                     )}
-                    style={showHint && !messageBody ? { ringColor: MYCHART_TEAL } : {}}
+                    style={showHint && !messageBody ? { '--tw-ring-color': MYCHART_TEAL } as React.CSSProperties : {}}
                     placeholder={isReassessment ? 'Type your reply…' : 'Type your message to Dr. Patel…'}
                     value={messageBody}
                     onChange={e => setMessageBody(e.target.value)}

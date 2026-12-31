@@ -171,6 +171,7 @@ export const TelehealthCall: React.FC<TelehealthCallProps> = ({
       )}>
         {/* Mute */}
         <button
+          data-testid="telehealth-mute-btn"
           onClick={handleMute}
           className={cn(
             'flex h-14 w-14 flex-col items-center justify-center gap-1 rounded-full transition-colors',
@@ -187,6 +188,7 @@ export const TelehealthCall: React.FC<TelehealthCallProps> = ({
 
         {/* Camera */}
         <button
+          data-testid="telehealth-camera-btn"
           onClick={handleCamera}
           className={cn(
             'flex h-14 w-14 items-center justify-center rounded-full transition-colors',

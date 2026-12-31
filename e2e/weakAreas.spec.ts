@@ -2,10 +2,11 @@
  * E2E: Rehab baseline picker — weakest-first ordering and weak-areas filter.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions, passPatientCodeScreen } from './helpers';
+import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions, passPatientCodeScreen, bypassFontSizeSetup } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   failOnPageError(page);
+  await bypassFontSizeSetup(page);
 });
 
 test('weak-areas filter toggle is present in rehab with a baseline', async ({ page }) => {

@@ -26,9 +26,6 @@ jobs:
 
       - name: Lint
         run: npm run lint
-        # Pre-existing lint errors are reported but do not block the build
-        # until they are resolved (see KNOWN_ISSUES.md).
-        continue-on-error: true
 
       - name: Typecheck
         run: npm run typecheck
@@ -43,7 +40,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: E2E tests
-        run: npm run test:e2e -- --project=desktop-chrome
+        run: npm run test:e2e -- --project=desktop-chrome --project=mobile-chrome
         env:
           CI: true
 

@@ -39,7 +39,7 @@ function formatSessionLabel(s: AssessmentSession): string {
   return `${mode} — ${date} ${time}`;
 }
 
-function buildSessionCSV(s: AssessmentSession): string {
+export function buildSessionCSV(s: AssessmentSession): string {
   const rows = ['Module,Step,Score,AutomatedScore,Overridden,TimeToCompletion,Misclicks,Backtracks,Abandoned,Errors'];
   s.moduleResults.forEach(result => {
     const def = eadlModules.find(m => m.id === result.moduleId);

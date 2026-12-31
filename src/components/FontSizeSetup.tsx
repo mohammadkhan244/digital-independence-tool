@@ -65,8 +65,7 @@ export const FontSizeSetup: React.FC<FontSizeSetupProps> = ({ onComplete }) => {
             Sample text
           </p>
           <p className="text-base leading-relaxed text-foreground">
-            Open Messages, find Emma (Daughter), and send her a text message letting her
-            know your appointment time.
+            The quick brown fox jumps over the lazy dog near the riverbank at sunrise.
           </p>
         </div>
 

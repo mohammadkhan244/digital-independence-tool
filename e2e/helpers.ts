@@ -1,6 +1,18 @@
 import { Page } from '@playwright/test';
 import { AssessmentSession } from '../src/types/assessment';
 
+/**
+ * Inject eadl_text_size into localStorage before the page loads so the
+ * FontSizeSetup screen never appears during tests. Must be called before
+ * every page.goto() call (addInitScript persists for all subsequent
+ * navigations on the same page object).
+ */
+export async function bypassFontSizeSetup(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eadl_text_size', 'normal');
+  });
+}
+
 /** Seed localStorage with fake completed sessions so the dashboard has data. */
 export async function seedSessions(page: Page, sessions: AssessmentSession[]) {
   await page.evaluate((data: AssessmentSession[]) => {

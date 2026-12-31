@@ -13,6 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { AssessmentSession, ModuleResult, StepResult } from '@/types/assessment';
 import { eadlModules } from '@/data/modules';
+import { computeNewDifficultyMode } from '@/hooks/useAssessment';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -66,27 +67,6 @@ function makeModuleResult(
       : 0,
     ...overrides,
   };
-}
-
-/**
- * Pure re-implementation of the adaptive difficulty decision from completeStep.
- *
- * This is exactly the logic that SHOULD run — if the saved session has
- * difficultyMode: 'simple' after completing a qualifying module, Bug B is present.
- */
-function computeNewDifficultyMode(
-  currentMode: 'simple' | 'complex',
-  assessmentMode: string,
-  adaptiveModeEnabled: boolean,
-  moduleResult: ModuleResult,
-): 'simple' | 'complex' {
-  if (!adaptiveModeEnabled) return currentMode;
-  if (assessmentMode !== 'rehabilitation') return currentMode; // only adapts in rehab
-  const totalErrors = Object.values(moduleResult.errorsByType).reduce((a, b) => a + b, 0);
-  if (moduleResult.independentStepsPercentage >= 80 && totalErrors <= 2) {
-    return 'complex';
-  }
-  return currentMode;
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────

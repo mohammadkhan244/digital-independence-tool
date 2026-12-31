@@ -3,7 +3,7 @@
  * a resume prompt appears on next visit.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions, seedInProgress, passPatientCodeScreen } from './helpers';
+import { failOnPageError, mockApiSessions, seedInProgress, passPatientCodeScreen, bypassFontSizeSetup } from './helpers';
 
 function makeInProgressSession() {
   return {
@@ -23,6 +23,7 @@ function makeInProgressSession() {
 
 test.beforeEach(async ({ page }) => {
   failOnPageError(page);
+  await bypassFontSizeSetup(page);
   await mockApiSessions(page);
 });
 

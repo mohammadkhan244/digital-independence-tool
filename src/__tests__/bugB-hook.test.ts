@@ -50,7 +50,6 @@ describe('Bug B — useAssessment hook: difficulty upgrade persists in returned 
 
     // The session object RETURNED from completeStep must also have 'complex'
     // (this is what gets passed to saveProgress — the fix ensures it's correct)
-    // @ts-ignore — returnedSession is assigned in act()
     expect(returnedSession?.difficultyMode).toBe('complex');
 
     // localStorage (saveProgress) must have stored 'complex' too

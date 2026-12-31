@@ -9,13 +9,17 @@ export const config = { runtime: 'edge' };
 export default async function handler(request: Request): Promise<Response> {
   const headers = { 'Content-Type': 'application/json' };
 
-  // ── Auth — reject if API_SECRET is configured and token does not match ────
+  // ── Auth — always require a configured secret; reject if none is set ────────
   const secret = process.env.API_SECRET;
-  if (secret) {
-    const auth = request.headers.get('Authorization');
-    if (!auth || auth !== `Bearer ${secret}`) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers });
-    }
+  if (!secret) {
+    return new Response(
+      JSON.stringify({ error: 'Service unavailable: API_SECRET not configured' }),
+      { status: 503, headers },
+    );
+  }
+  const auth = request.headers.get('Authorization');
+  if (!auth || auth !== `Bearer ${secret}`) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers });
   }
 
   // ── POST — save a session ─────────────────────────────────────────────────

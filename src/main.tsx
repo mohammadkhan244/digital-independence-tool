@@ -10,6 +10,6 @@ try {
     document.documentElement.setAttribute('data-text-size', size);
   }
   document.documentElement.style.fontSize = ''; // clear any old approach
-} catch {}
+} catch { /* ignore if localStorage is unavailable (e.g., private mode restrictions) */ }
 
 createRoot(document.getElementById("root")!).render(<App />);
