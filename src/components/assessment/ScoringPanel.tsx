@@ -3,6 +3,17 @@ import { cn } from '@/lib/utils';
 import { Score, CueLevel } from '@/types/assessment';
 import { Button } from '@/components/ui/button';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
   CheckCircle2,
   HelpCircle,
   Eye,
@@ -16,6 +27,7 @@ interface ScoringPanelProps {
   automatedScore: Score | null;
   onScoreSubmit: (score: Score, cueLevel?: CueLevel, cueLabel?: string) => void;
   onSkip?: () => void;
+  onMarkUnable?: () => void;
   allowOverride?: boolean;
   hints?: string[];
   simpleMode?: boolean;
@@ -85,6 +97,7 @@ const inferCueFromScore = (
 export const ScoringPanel: React.FC<ScoringPanelProps> = ({
   automatedScore,
   onScoreSubmit,
+  onMarkUnable,
   allowOverride = true,
   simpleMode = true,
   taskCompleted = false,
@@ -135,6 +148,39 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
             <Edit2 className="h-3.5 w-3.5 mr-1.5" />
             Override Score
           </Button>
+        )}
+
+        {onMarkUnable && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+              >
+                <XCircle className="h-3.5 w-3.5 mr-1.5" />
+                Mark Unable
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Mark this step as Unable?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This records a score of 0 (Unable) for this step.{' '}
+                  {!taskCompleted && 'The patient has not completed the simulator task.'}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={onMarkUnable}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Mark Unable
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </div>
     );
@@ -197,6 +243,39 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
           </button>
         ))}
       </div>
+
+      {onMarkUnable && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+            >
+              <XCircle className="h-3.5 w-3.5 mr-1.5" />
+              Mark Unable
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Mark this step as Unable?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This records a score of 0 (Unable) for this step.{' '}
+                {!taskCompleted && 'The patient has not completed the simulator task.'}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={onMarkUnable}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Mark Unable
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 };

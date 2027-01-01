@@ -577,6 +577,26 @@ const Assessment: React.FC = () => {
     handleStepComplete(0, 0 as CueLevel, 'Unable');
   }, [handleStepComplete]);
 
+  // Assessment / reassessment: therapist marks Unable at any time (may be before task completion).
+  // abandoned=true when the patient never finished the simulator task.
+  const handleAssessmentUnable = useCallback(() => {
+    const isLastStep = currentModule != null && stepIndex >= currentModule.steps.length - 1;
+    if (isLastStep && currentModule) {
+      setCompletedModuleInfo({
+        name: currentModule.name,
+        question: currentModule.openEndedQuestion,
+        moduleId: currentModule.id,
+      });
+    }
+    setAutomatedScore(null);
+    setStepCompleted(false);
+    const updatedSession = completeStep(0, 0, 0, 'Unable', false, !stepCompleted);
+    if (isLastStep) {
+      setShowCongrats(true);
+      if (updatedSession?.endTime) setIsAssessmentComplete(true);
+    }
+  }, [completeStep, currentModule, stepIndex, stepCompleted]);
+
   // â"€â"€ Patient override (skip task after 5+ misclicks) â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
   const handlePatientOverride = useCallback(() => {
     const isLastStep = currentModule != null && stepIndex >= currentModule.steps.length - 1;
@@ -1460,9 +1480,11 @@ const Assessment: React.FC = () => {
                 </div>
               ) : (
                 <ScoringPanel
+                  key={currentStep?.id}
                   stepInstruction={displayInstruction}
                   automatedScore={automatedScore}
                   onScoreSubmit={handleStepComplete}
+                  onMarkUnable={handleAssessmentUnable}
                   hints={isReassessMode ? currentStep?.reassessmentHints : currentStep?.hints}
                   simpleMode={simpleMode}
                   allowOverride={true}

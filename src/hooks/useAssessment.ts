@@ -228,7 +228,7 @@ export const useAssessment = () => {
   }, []);
 
   // Complete the current step
-  const completeStep = useCallback((automatedScore: Score, manualOverride?: Score, cueLevel?: CueLevel, cueLabel?: string, patientOverrideUsed?: boolean) => {
+  const completeStep = useCallback((automatedScore: Score, manualOverride?: Score, cueLevel?: CueLevel, cueLabel?: string, patientOverrideUsed?: boolean, abandoned?: boolean) => {
     if (!session || !currentStepStartTime) return;
 
     const currentModule = eadlModules[session.currentModuleIndex];
@@ -248,7 +248,7 @@ export const useAssessment = () => {
       timeToCompletion,
       misclicks: stepMisclicks.current,
       backtracks: stepBacktracks.current,
-      abandoned: false,
+      abandoned: abandoned ?? false,
       errors: [...stepErrors.current],
       timestamp: Date.now(),
       cueLevel,
