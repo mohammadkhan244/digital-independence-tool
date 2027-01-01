@@ -2,7 +2,7 @@
  * E2E: Rehabilitation mode — cue sequence, Unable path, difficulty upgrade.
  */
 import { test, expect } from '@playwright/test';
-import { failOnPageError, mockApiSessions, makeCompletedSession, seedSessions, passPatientCodeScreen, bypassFontSizeSetup } from './helpers';
+import { failOnPageError, mockApiSessions, makeCompletedSession, makeMixedScoreSession, seedSessions, passPatientCodeScreen, bypassFontSizeSetup } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   failOnPageError(page);
@@ -97,19 +97,23 @@ test('hint text appears only after verbal cue is given', async ({ page }) => {
 test('baseline picker shows sessions only for the entered patient code', async ({ page }) => {
   const myCode = 'P-MYCODE';
   const otherCode = 'P-OTHER';
+  // myCode has 2 sessions, otherCode has 1 — count mismatch proves the filter is working
   await seedSessions(page, [
-    makeCompletedSession({ id: 'baseline-mine', patientCode: myCode, participantId: 'P-REHAB' }),
-    makeCompletedSession({ id: 'baseline-other', patientCode: otherCode, participantId: 'P-OTHER' }),
+    makeCompletedSession({ id: 'mine-1', patientCode: myCode, participantId: 'P-REHAB' }),
+    makeCompletedSession({ id: 'mine-2', patientCode: myCode, participantId: 'P-REHAB' }),
+    makeCompletedSession({ id: 'other-1', patientCode: otherCode, participantId: 'P-OTHER' }),
   ]);
   await page.reload();
-  // Enter the patient code manually instead of skipping
   const codeInput = page.getByTestId('patient-code-input');
   await codeInput.fill(myCode);
   await page.getByTestId('patient-code-continue').click();
   await page.getByTestId('mode-btn-rehabilitation').click();
-  // Picker should show the matching session
-  await expect(page.getByText(/baseline|previous session|personalize/i).first()).toBeVisible();
-  // The other patient's session must NOT appear
+  // Picker must show exactly myCode's 2 sessions with correct IDs
+  await expect(page.locator('[data-testid="baseline-session-row"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid="baseline-session-row"]')).toHaveCount(2);
+  await expect(page.locator('[data-session-id="mine-1"]')).toBeVisible();
+  await expect(page.locator('[data-session-id="mine-2"]')).toBeVisible();
+  await expect(page.locator('[data-session-id="other-1"]')).not.toBeVisible();
   await expect(page.getByText(otherCode)).not.toBeVisible();
 });
 
@@ -118,9 +122,26 @@ test('baseline picker shows no sessions when patient code was skipped', async ({
     makeCompletedSession({ id: 'baseline-001', patientCode: 'P-EXISTS', participantId: 'P-EXISTS' }),
   ]);
   await page.reload();
-  // Skip the patient code
   await passPatientCodeScreen(page);
   await page.getByTestId('mode-btn-rehabilitation').click();
-  // Picker should appear but show the no-code empty state
   await expect(page.getByText(/no patient code entered/i)).toBeVisible();
+  // No session rows shown
+  await expect(page.locator('[data-testid="baseline-session-row"]')).toHaveCount(0);
+});
+
+test('baseline picker shows exact 50% score for rehab mixed-score session', async ({ page }) => {
+  // Full-flow mixed-score for rehab mode: seed a 50% session for P-REHAB,
+  // open the picker, verify the exact score is displayed.
+  const mixed = makeMixedScoreSession({ id: 'rehab-mixed-01', patientCode: 'P-REHAB', participantId: 'P-REHAB' });
+  await seedSessions(page, [mixed]);
+  await page.reload();
+  // Enter the patient code instead of skipping (beforeEach skipped it, reload brings it back)
+  await page.getByTestId('patient-code-input').fill('P-REHAB');
+  await page.getByTestId('patient-code-continue').click();
+  await page.getByTestId('mode-btn-rehabilitation').click();
+
+  await expect(page.locator('[data-session-id="rehab-mixed-01"]')).toBeVisible();
+  // Overall pill must read exactly 50%, not 100%
+  await expect(page.locator('[data-session-id="rehab-mixed-01"]')).toContainText('50%');
+  await expect(page.locator('[data-session-id="rehab-mixed-01"]')).not.toContainText('100%');
 });

@@ -83,6 +83,8 @@ export const BaselineSessionPicker: React.FC<BaselineSessionPickerProps> = ({ on
                 return (
                   <button
                     key={session.id}
+                    data-testid="baseline-session-row"
+                    data-session-id={session.id}
                     onClick={() => setSelected(isSelected ? null : session.id)}
                     className={cn(
                       'w-full rounded-xl border-2 bg-card p-4 text-left transition-all',

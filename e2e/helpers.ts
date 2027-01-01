@@ -71,6 +71,67 @@ export function failOnPageError(page: Page) {
   });
 }
 
+/**
+ * Build a completed session with a deliberately mixed (non-100%) score.
+ * Score maths (all steps have score !== 'N/A', so maxPossible = 3 per step):
+ *   DC  steps: cueLevel [3, 3, 1] → composite  7, max  9 → 78 %
+ *   EHR steps: cueLevel [1, 1, 0] → composite  2, max  9 → 22 %
+ *   Overall  :               total 9 / 18        → exactly 50 %
+ */
+export function makeMixedScoreSession(overrides: Partial<AssessmentSession> = {}): AssessmentSession {
+  const now = Date.now();
+  return {
+    id: `mixed-${Math.random().toString(36).slice(2)}`,
+    participantId: 'P-MIXED',
+    startTime: now - 120_000,
+    endTime: now,
+    currentModuleIndex: 0,
+    currentStepIndex: 0,
+    difficultyMode: 'simple',
+    adaptiveModeEnabled: true,
+    eyeTrackingEnabled: false,
+    assessmentMode: 'assessment',
+    version: '1.0.0',
+    moduleResults: [
+      {
+        moduleId: 'digital-comms',
+        difficultyMode: 'simple',
+        stepResults: [
+          { stepId: 'dc-step1', score: 2, automatedScore: 2, overridden: false, cueLevel: 3, cueLabel: 'Independent', timeToFirstInteraction: null, timeToCompletion: 4000, misclicks: 0, backtracks: 0, abandoned: false, errors: [], timestamp: now - 100_000 },
+          { stepId: 'dc-step2', score: 2, automatedScore: 2, overridden: false, cueLevel: 3, cueLabel: 'Independent', timeToFirstInteraction: null, timeToCompletion: 5000, misclicks: 0, backtracks: 0, abandoned: false, errors: [], timestamp: now - 90_000 },
+          { stepId: 'dc-step3', score: 1, automatedScore: 1, overridden: false, cueLevel: 1, cueLabel: 'Verbal Cue', timeToFirstInteraction: null, timeToCompletion: 6000, misclicks: 1, backtracks: 0, abandoned: false, errors: [], timestamp: now - 80_000 },
+        ],
+        openEndedResponse: 'Test answer',
+        totalTime: 15000,
+        startTime: now - 120_000,
+        endTime: now - 70_000,
+        errorsByType: { navigation: 0, targeting: 0, sequencing: 0, attention: 0, abandonment: 0 },
+        subtotalScore: 7,
+        maxPossibleScore: 9,
+        independentStepsPercentage: 67,
+      },
+      {
+        moduleId: 'ehr',
+        difficultyMode: 'simple',
+        stepResults: [
+          { stepId: 'ehr-step1', score: 1, automatedScore: 1, overridden: false, cueLevel: 1, cueLabel: 'Verbal Cue', timeToFirstInteraction: null, timeToCompletion: 4000, misclicks: 0, backtracks: 0, abandoned: false, errors: [], timestamp: now - 65_000 },
+          { stepId: 'ehr-step2', score: 1, automatedScore: 1, overridden: false, cueLevel: 1, cueLabel: 'Verbal Cue', timeToFirstInteraction: null, timeToCompletion: 5000, misclicks: 0, backtracks: 0, abandoned: false, errors: [], timestamp: now - 55_000 },
+          { stepId: 'ehr-step3', score: 0, automatedScore: 0, overridden: false, cueLevel: 0, cueLabel: 'Unable', timeToFirstInteraction: null, timeToCompletion: 3000, misclicks: 0, backtracks: 0, abandoned: true, errors: [], timestamp: now - 45_000 },
+        ],
+        openEndedResponse: 'Portal answer',
+        totalTime: 15000,
+        startTime: now - 70_000,
+        endTime: now,
+        errorsByType: { navigation: 0, targeting: 0, sequencing: 0, attention: 0, abandonment: 0 },
+        subtotalScore: 2,
+        maxPossibleScore: 9,
+        independentStepsPercentage: 0,
+      },
+    ],
+    ...overrides,
+  };
+}
+
 /** Build a minimal completed session for seeding. */
 export function makeCompletedSession(overrides: Partial<AssessmentSession> = {}): AssessmentSession {
   const now = Date.now();
