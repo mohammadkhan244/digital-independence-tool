@@ -130,7 +130,7 @@ test('baseline picker shows no sessions when patient code was skipped', async ({
 });
 
 test('baseline picker shows exact 50% score for rehab mixed-score session', async ({ page }) => {
-  // Full-flow mixed-score for rehab mode: seed a 50% session for P-REHAB,
+  // Display test (seeded session): seed a 50% session for P-REHAB,
   // open the picker, verify the exact score is displayed.
   const mixed = makeMixedScoreSession({ id: 'rehab-mixed-01', patientCode: 'P-REHAB', participantId: 'P-REHAB' });
   await seedSessions(page, [mixed]);

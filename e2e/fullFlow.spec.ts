@@ -78,6 +78,23 @@ async function completeEHRStep3(page: Page) {
   await page.getByRole('button', { name: /send/i }).last().click();
 }
 
+/**
+ * Override the auto-detected score: click "Override Score" then the target
+ * cue card. Only for assessment/reassessment mode (ScoringPanel).
+ *
+ * IMPORTANT: ScoringPanel has no key prop, so showOverride=true persists
+ * across steps within the same module. Only call this on the LAST step of
+ * a module so the panel unmounts on module completion and resets for the next.
+ */
+async function overrideScore(page: Page, cueLabelRegex: RegExp) {
+  await expect(page.getByRole('button', { name: /override score/i })).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: /override score/i }).click();
+  await expect(page.getByText(/select the correct cue level/i)).toBeVisible({ timeout: 3000 });
+  await page.getByRole('button', { name: cueLabelRegex }).first().click();
+  // Wait for the panel to advance before caller proceeds to the next step
+  await expect(page.getByRole('button', { name: /override score/i })).not.toBeVisible({ timeout: 5000 });
+}
+
 // ── Assessment full flow ──────────────────────────────────────────────────────
 
 test.describe('Assessment — full flow (both modules)', () => {
@@ -87,6 +104,68 @@ test.describe('Assessment — full flow (both modules)', () => {
     await mockApiSessions(page);
     await page.goto('/assessment');
     await passPatientCodeScreen(page);
+  });
+
+  test('completes DC and EHR with mixed cue overrides and saves exact 83% score', async ({ page }) => {
+    test.setTimeout(120_000);
+    //
+    // Score plan (cueLevel per step, max=3 each):
+    //   DC  s1=3 (accept)   s2=3 (accept)   s3=1 (override Demonstration) → 7/9 = 78%
+    //   EHR s1=3 (accept)   s2=3 (accept)   s3=2 (override Verbal/Visual) → 8/9 = 89%
+    //   Overall: (3+3+1+3+3+2) / (3×6) = 15/18 = 83.33% → toFixed(0) = "83"
+    //   Only the last step of each module is overridden — ScoringPanel has no key so
+    //   showOverride=true would carry into the next step if overriding a middle step.
+    //
+    await page.getByTestId('mode-btn-assessment').click();
+    await page.getByText(/digital communications/i).first().click();
+
+    // DC Step 1 — accept automated score (cueLevel 3 Independent)
+    await completeDCStep1(page);
+    await acceptScore(page);
+
+    // DC Step 2 — accept automated score (cueLevel 3 Independent)
+    await completeDCStep2(page);
+    await acceptScore(page);
+
+    // DC Step 3 — override to Demonstration (cueLevel 1) [last DC step → panel unmounts on module complete]
+    await completeDCStep3(page);
+    await overrideScore(page, /demonstration/i);
+
+    await dismissModuleComplete(page);
+    await page.getByText(/patient portal/i).first().click();
+
+    // EHR Step 1 — accept (cueLevel 3 Independent)
+    await completeEHRStep1(page);
+    await acceptScore(page);
+
+    // EHR Step 2 — accept (cueLevel 3 Independent)
+    await completeEHRStep2(page);
+    await acceptScore(page);
+
+    // EHR Step 3 — override to Verbal/Visual Cue (cueLevel 2) [last EHR step]
+    await completeEHRStep3(page);
+    await overrideScore(page, /verbal.visual/i);
+
+    await dismissModuleComplete(page);
+    await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
+
+    // Verify saved cue levels in localStorage before checking the display
+    const sessionsA = await page.evaluate<any[]>(() => {
+      const raw = localStorage.getItem('eadl_all_sessions');
+      return raw ? JSON.parse(raw) : [];
+    });
+    const sA = sessionsA[sessionsA.length - 1];
+    const dcA = sA.moduleResults[0].stepResults;
+    const ehrA = sA.moduleResults[1].stepResults;
+    expect(dcA[0].cueLevel).toBe(3); // accept → Independent
+    expect(dcA[1].cueLevel).toBe(3); // accept → Independent
+    expect(dcA[2].cueLevel).toBe(1); // override → Demonstration
+    expect(ehrA[0].cueLevel).toBe(3); // accept → Independent
+    expect(ehrA[1].cueLevel).toBe(3); // accept → Independent
+    expect(ehrA[2].cueLevel).toBe(2); // override → Verbal/Visual Cue
+
+    // Exact dashboard percentage: 15/18 = 83.33% → "83"
+    await expect(page.getByText('83%').first()).toBeVisible();
   });
 
   test('completes DC and EHR modules, then reaches dashboard with scores', async ({ page }) => {
@@ -249,6 +328,79 @@ test.describe('Rehabilitation — cues, Unable, and Complex switch', () => {
     await expect(toggle).toBeVisible({ timeout: 5000 });
   });
 
+  test('completes both modules with 0/1/3/Unable cues and saves exact 61% score', async ({ page }) => {
+    test.setTimeout(120_000);
+    //
+    // computeRehabCueResult: 0 cues→3, 1–2 cues→2, 3–4 cues→1; Unable explicit→0
+    //   DC  s1=3 (0 cues)   s2=2 (1 cue)   s3=1 (3 cues) → 6/9 = 67%
+    //   EHR s1=0 (Unable)   s2=3 (0 cues)  s3=2 (1 cue)  → 5/9 = 56%
+    //   Overall: (3+2+1+0+3+2) / (3×6) = 11/18 = 61.11% → toFixed(0) = "61"
+    //
+    // DC module started by beforeEach
+
+    // DC Step 1 — 0 cues → Independent (cueLevel 3)
+    await completeDCStep1(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    // DC Step 2 — 1 cue (Verbal) → Verbal/Visual (cueLevel 2)
+    await page.getByRole('button', { name: /verbal cue/i }).click();
+    await completeDCStep2(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    // DC Step 3 — 3 cues (Verbal+Visual+Demo) → Demonstration (cueLevel 1)
+    await page.getByRole('button', { name: /verbal cue/i }).click();
+    await page.getByRole('button', { name: /visual highlight/i }).click();
+    await page.getByRole('button', { name: /demonstration/i }).click();
+    await completeDCStep3(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    await dismissModuleComplete(page);
+    await page.getByText(/patient portal/i).first().click();
+
+    // EHR Step 1 — all 4 cues → Mark Unable (cueLevel 0; no simulator interaction)
+    await page.getByRole('button', { name: /verbal cue/i }).click();
+    await page.getByRole('button', { name: /visual highlight/i }).click();
+    await page.getByRole('button', { name: /demonstration/i }).click();
+    await page.getByRole('button', { name: /step.by.step/i }).click();
+    await page.getByRole('button', { name: /mark unable/i }).click();
+    await expect(page.getByText(/step 2 of/i).first()).toBeVisible({ timeout: 5000 });
+
+    // EHR Step 2 — 0 cues → Independent (cueLevel 3)
+    await completeEHRStep2(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    // EHR Step 3 — 1 cue (Verbal) → Verbal/Visual (cueLevel 2)
+    await page.getByRole('button', { name: /verbal cue/i }).click();
+    await completeEHRStep3(page);
+    await expect(page.getByTestId('rehab-completed-btn')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('rehab-completed-btn').click();
+
+    await dismissModuleComplete(page);
+    await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
+
+    // Verify saved cue levels
+    const sessionsR = await page.evaluate<any[]>(() => {
+      const raw = localStorage.getItem('eadl_all_sessions');
+      return raw ? JSON.parse(raw) : [];
+    });
+    const sR = sessionsR[sessionsR.length - 1];
+    const dcR = sR.moduleResults[0].stepResults;
+    const ehrR = sR.moduleResults[1].stepResults;
+    expect(dcR[0].cueLevel).toBe(3); // 0 cues → Independent
+    expect(dcR[1].cueLevel).toBe(2); // 1 cue  → Verbal/Visual
+    expect(dcR[2].cueLevel).toBe(1); // 3 cues → Demonstration
+    expect(ehrR[0].cueLevel).toBe(0); // Unable (4 cues + Mark Unable)
+    expect(ehrR[1].cueLevel).toBe(3); // 0 cues → Independent
+    expect(ehrR[2].cueLevel).toBe(2); // 1 cue  → Verbal/Visual
+
+    // Exact dashboard percentage: 11/18 = 61.11% → "61"
+    await expect(page.getByText('61%').first()).toBeVisible();
+  });
+
   test('completes BOTH modules independently and shows exact 100% score', async ({ page }) => {
     test.setTimeout(120_000);
 
@@ -286,6 +438,77 @@ test.describe('Reassessment — full flow (both modules, alternate content)', ()
     await mockApiSessions(page);
     await page.goto('/assessment');
     await passPatientCodeScreen(page);
+  });
+
+  test('completes DC and EHR with mixed cue overrides and saves exact 72% score', async ({ page }) => {
+    test.setTimeout(120_000);
+    //
+    // Score plan (cueLevel per step, max=3 each):
+    //   DC  s1=3 (accept)   s2=3 (accept)   s3=0 (override Unable)         → 6/9 = 67%
+    //   EHR s1=3 (accept)   s2=3 (accept)   s3=1 (override Demonstration)  → 7/9 = 78%
+    //   Overall: (3+3+0+3+3+1) / (3×6) = 13/18 = 72.22% → toFixed(0) = "72"
+    //   Only the last step of each module is overridden — ScoringPanel has no key so
+    //   showOverride=true would carry into the next step if overriding a middle step.
+    //
+    await page.getByTestId('mode-btn-reassessment').click();
+    await page.getByText(/digital communications/i).first().click();
+
+    // DC Step 1 — accept (cueLevel 3 Independent)
+    await page.locator('#dock-messages').click();
+    await page.getByText(/Michael \(Son\)/i).first().click();
+    const msgInputR = page.getByPlaceholder(/type your message/i).first();
+    await msgInputR.fill('I picked up the prescription today');
+    await msgInputR.press('Enter');
+    await acceptScore(page);
+
+    // DC Step 2 — accept (cueLevel 3 Independent)
+    await page.getByRole('button', { name: /OhioHealth Patient Services/i }).first().click();
+    await page.getByRole('button', { name: /reply/i }).first().click();
+    await page.getByPlaceholder(/Compose email|Type your reply/i).fill('Thank you for the summary.');
+    await page.getByRole('button', { name: /send/i }).first().click();
+    await acceptScore(page);
+
+    // DC Step 3 — override to Unable (cueLevel 0) [last DC step → panel unmounts on module complete]
+    await page.getByTestId('telehealth-camera-btn').click();
+    await overrideScore(page, /unable/i);
+
+    await dismissModuleComplete(page);
+    await page.getByText(/patient portal/i).first().click();
+
+    // EHR Step 1 — accept (cueLevel 3 Independent)
+    await page.getByText(/Lipid Panel/i).first().click();
+    await acceptScore(page);
+
+    // EHR Step 2 — accept (cueLevel 3 Independent)
+    await page.getByText(/Dr\. James Okafor/i).first().click();
+    await acceptScore(page);
+
+    // EHR Step 3 — override to Demonstration (cueLevel 1) [last EHR step]
+    await page.getByRole('button', { name: /Nurse Coordinator/i }).first().click();
+    await page.getByPlaceholder(/Type your reply/i).fill('I have a question about my refill.');
+    await page.getByRole('button', { name: /send/i }).last().click();
+    await overrideScore(page, /demonstration/i);
+
+    await dismissModuleComplete(page);
+    await expect(page.getByText(/DIAL Results/i)).toBeVisible({ timeout: 10_000 });
+
+    // Verify saved cue levels
+    const sessionsRA = await page.evaluate<any[]>(() => {
+      const raw = localStorage.getItem('eadl_all_sessions');
+      return raw ? JSON.parse(raw) : [];
+    });
+    const sRA = sessionsRA[sessionsRA.length - 1];
+    const dcRA = sRA.moduleResults[0].stepResults;
+    const ehrRA = sRA.moduleResults[1].stepResults;
+    expect(dcRA[0].cueLevel).toBe(3); // accept → Independent
+    expect(dcRA[1].cueLevel).toBe(3); // accept → Independent
+    expect(dcRA[2].cueLevel).toBe(0); // override → Unable
+    expect(ehrRA[0].cueLevel).toBe(3); // accept → Independent
+    expect(ehrRA[1].cueLevel).toBe(3); // accept → Independent
+    expect(ehrRA[2].cueLevel).toBe(1); // override → Demonstration
+
+    // Exact dashboard percentage: 13/18 = 72.22% → "72"
+    await expect(page.getByText('72%').first()).toBeVisible();
   });
 
   test('reassessment DC step 1 uses Michael (Son) not Emma (Daughter)', async ({ page }) => {

@@ -102,7 +102,7 @@ test.describe('ModeSelection → rehab baseline picker isolation', () => {
   });
 
   test('picker shows exact 50% score for Alice mixed-score session', async ({ page }) => {
-    // Full-flow mixed-score: one of Alice's sessions is not 100%.
+    // Display test (seeded session): verifies the picker renders a non-100% score correctly.
     // makeMixedScoreSession produces DC=78%, EHR=22%, overall=50% exactly.
     const mixed = makeMixedScoreSession({ id: 'alice-mixed-01', patientCode: ALICE, participantId: ALICE });
     await page.goto('/assessment');
