@@ -6,12 +6,17 @@
  *   • Rehab entry via "New Rehab Session" after completion: same isolation
  *   • After Skip (no code): picker shows nothing, never everyone's history
  *   • Dashboard patient filter: each code sees only its own sessions
+ *
+ * Session counts differ per patient to prove the count itself is verified:
+ *   Alice → alice-s1, alice-s2  (2 sessions)
+ *   Bob   → bob-s1              (1 session)
  */
 import { test, expect } from '@playwright/test';
 import {
   failOnPageError,
   mockApiSessions,
   makeCompletedSession,
+  makeMixedScoreSession,
   seedSessions,
   bypassFontSizeSetup,
   passPatientCodeScreen,
@@ -33,63 +38,91 @@ test.describe('ModeSelection → rehab baseline picker isolation', () => {
     await mockApiSessions(page);
   });
 
-  test("Alice's rehab picker shows only Alice's sessions", async ({ page }) => {
+  test("Alice's rehab picker shows only Alice's sessions (2 rows, exact IDs)", async ({ page }) => {
     await page.goto('/assessment');
-    await seedSessions(page, [makeSession('alice-s1', ALICE), makeSession('bob-s1', BOB)]);
+    // Alice has 2 sessions, Bob has 1 — counts must differ so a broken filter is detectable
+    await seedSessions(page, [
+      makeSession('alice-s1', ALICE),
+      makeSession('alice-s2', ALICE),
+      makeSession('bob-s1', BOB),
+    ]);
     await page.reload();
 
-    // Enter Alice's code
-    const codeInput = page.getByTestId('patient-code-input');
-    await codeInput.fill(ALICE);
+    await page.getByTestId('patient-code-input').fill(ALICE);
     await page.getByTestId('patient-code-continue').click();
-
     await page.getByTestId('mode-btn-rehabilitation').click();
 
-    // Picker should appear — Alice's session is present
-    await expect(page.getByText(/personalize|baseline|previous session/i).first()).toBeVisible();
-    // Bob's code must NOT appear
+    // Wait for picker rows then assert exact count and IDs
+    await expect(page.locator('[data-testid="baseline-session-row"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid="baseline-session-row"]')).toHaveCount(2);
+    await expect(page.locator('[data-session-id="alice-s1"]')).toBeVisible();
+    await expect(page.locator('[data-session-id="alice-s2"]')).toBeVisible();
+    await expect(page.locator('[data-session-id="bob-s1"]')).not.toBeVisible();
     await expect(page.getByText(BOB)).not.toBeVisible();
   });
 
-  test("Bob's rehab picker shows only Bob's sessions", async ({ page }) => {
+  test("Bob's rehab picker shows only Bob's session (1 row, exact ID)", async ({ page }) => {
     await page.goto('/assessment');
-    await seedSessions(page, [makeSession('alice-s1', ALICE), makeSession('bob-s1', BOB)]);
+    await seedSessions(page, [
+      makeSession('alice-s1', ALICE),
+      makeSession('alice-s2', ALICE),
+      makeSession('bob-s1', BOB),
+    ]);
     await page.reload();
 
-    // Enter Bob's code
-    const codeInput = page.getByTestId('patient-code-input');
-    await codeInput.fill(BOB);
+    await page.getByTestId('patient-code-input').fill(BOB);
     await page.getByTestId('patient-code-continue').click();
-
     await page.getByTestId('mode-btn-rehabilitation').click();
 
-    // Alice's code must NOT appear
+    await expect(page.locator('[data-testid="baseline-session-row"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid="baseline-session-row"]')).toHaveCount(1);
+    await expect(page.locator('[data-session-id="bob-s1"]')).toBeVisible();
+    await expect(page.locator('[data-session-id="alice-s1"]')).not.toBeVisible();
+    await expect(page.locator('[data-session-id="alice-s2"]')).not.toBeVisible();
     await expect(page.getByText(ALICE)).not.toBeVisible();
   });
 
   test('after Skip: picker shows nothing, not all sessions', async ({ page }) => {
     await page.goto('/assessment');
-    await seedSessions(page, [makeSession('alice-s1', ALICE), makeSession('bob-s1', BOB)]);
+    await seedSessions(page, [
+      makeSession('alice-s1', ALICE),
+      makeSession('alice-s2', ALICE),
+      makeSession('bob-s1', BOB),
+    ]);
     await page.reload();
 
-    // Skip patient code
     await passPatientCodeScreen(page);
-
     await page.getByTestId('mode-btn-rehabilitation').click();
 
-    // Neither patient's code should appear
+    // No session rows at all — just the empty state message
+    await expect(page.locator('[data-testid="baseline-session-row"]')).toHaveCount(0);
     await expect(page.getByText(ALICE)).not.toBeVisible();
     await expect(page.getByText(BOB)).not.toBeVisible();
-    // Empty state message must appear
     await expect(page.getByText(/no patient code entered/i)).toBeVisible();
+  });
+
+  test('picker shows exact 50% score for Alice mixed-score session', async ({ page }) => {
+    // Display test (seeded session): verifies the picker renders a non-100% score correctly.
+    // makeMixedScoreSession produces DC=78%, EHR=22%, overall=50% exactly.
+    const mixed = makeMixedScoreSession({ id: 'alice-mixed-01', patientCode: ALICE, participantId: ALICE });
+    await page.goto('/assessment');
+    await seedSessions(page, [mixed]);
+    await page.reload();
+
+    await page.getByTestId('patient-code-input').fill(ALICE);
+    await page.getByTestId('patient-code-continue').click();
+    await page.getByTestId('mode-btn-rehabilitation').click();
+
+    await expect(page.locator('[data-testid="baseline-session-row"]')).toHaveCount(1);
+    await expect(page.locator('[data-session-id="alice-mixed-01"]')).toBeVisible();
+    // Overall score pill must read exactly 50%
+    await expect(page.locator('[data-session-id="alice-mixed-01"]')).toContainText('50%');
+    // Module badges must not claim 100%
+    await expect(page.locator('[data-session-id="alice-mixed-01"]')).not.toContainText('100%');
   });
 });
 
 // ── "New Rehab Session" entry after completion ────────────────────────────────
-// The "New Rehab Session" button (shown in Assessment.tsx when allDone) uses
-// the skipToMode path which passes selectedPatientCode to BaselineSessionPicker.
-// We verify this by injecting completed module results so allDone renders,
-// then clicking "New Rehab Session" and asserting the other patient is hidden.
 
 test.describe('"New Rehab Session" baseline picker isolation', () => {
   test.beforeEach(async ({ page }) => {
@@ -98,22 +131,23 @@ test.describe('"New Rehab Session" baseline picker isolation', () => {
     await mockApiSessions(page);
   });
 
-  test('picker opened from "New Rehab Session" uses same patient code and hides other patients', async ({ page }) => {
+  test('picker opened from "New Rehab Session" uses same patient code, shows exact IDs, hides other patients', async ({ page }) => {
     test.setTimeout(60_000);
 
-    // Seed Alice's history and Bob's history
     await page.goto('/assessment');
-    await seedSessions(page, [makeSession('alice-s1', ALICE), makeSession('bob-s1', BOB)]);
+    // Alice has 2 sessions, Bob has 1 — picker must show only Alice's 2
+    await seedSessions(page, [
+      makeSession('alice-s1', ALICE),
+      makeSession('alice-s2', ALICE),
+      makeSession('bob-s1', BOB),
+    ]);
     await page.reload();
 
-    // Enter as Alice
     await page.getByTestId('patient-code-input').fill(ALICE);
     await page.getByTestId('patient-code-continue').click();
-
-    // Choose Assessment mode → module overview appears
     await page.getByTestId('mode-btn-assessment').click();
 
-    // Inject a fully-completed session into progress store so allDone branch fires
+    // Inject a fully-completed in-progress session so allDone branch fires
     await page.evaluate((code) => {
       const now = Date.now();
       const session = {
@@ -156,20 +190,21 @@ test.describe('"New Rehab Session" baseline picker isolation', () => {
       localStorage.setItem('eadl_assessment_progress', JSON.stringify({ session, savedAt: new Date().toISOString() }));
     }, ALICE);
 
-    // Resume the in-progress session so allDone state appears
     await page.reload();
-    // Resume prompt appears — resume the session
     const resumeBtn = page.getByRole('button', { name: /resume/i });
     if (await resumeBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await resumeBtn.click();
     }
 
-    // The module overview should now show "All Done!" with the "New Rehab Session" button
     await expect(page.getByRole('button', { name: /new rehab session/i })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: /new rehab session/i }).click();
 
-    // BaselineSessionPicker opens — Bob's session must NOT appear
-    await expect(page.getByText(/personalize|baseline|previous session/i).first()).toBeVisible({ timeout: 5000 });
+    // Picker opens — must show Alice's 2 sessions only
+    await expect(page.locator('[data-testid="baseline-session-row"]').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[data-testid="baseline-session-row"]')).toHaveCount(2);
+    await expect(page.locator('[data-session-id="alice-s1"]')).toBeVisible();
+    await expect(page.locator('[data-session-id="alice-s2"]')).toBeVisible();
+    await expect(page.locator('[data-session-id="bob-s1"]')).not.toBeVisible();
     await expect(page.getByText(BOB)).not.toBeVisible();
   });
 });
@@ -185,21 +220,26 @@ test.describe('Dashboard patient filter isolation', () => {
 
   test("filtering by Alice's code shows only Alice's sessions", async ({ page }) => {
     await page.goto('/dashboard');
-    await seedSessions(page, [makeSession('alice-s1', ALICE), makeSession('bob-s1', BOB)]);
+    await seedSessions(page, [
+      makeSession('alice-s1', ALICE),
+      makeSession('alice-s2', ALICE),
+      makeSession('bob-s1', BOB),
+    ]);
     await page.reload();
 
-    // Select Alice in the participant filter
     await page.locator('select').first().selectOption(ALICE);
 
-    // Header should show Alice
     await expect(page.getByText(`Participant ${ALICE}`)).toBeVisible();
-    // Bob must not appear in header
     await expect(page.getByText(`Participant ${BOB}`)).not.toBeVisible();
   });
 
   test("filtering by Bob's code shows only Bob's sessions", async ({ page }) => {
     await page.goto('/dashboard');
-    await seedSessions(page, [makeSession('alice-s1', ALICE), makeSession('bob-s1', BOB)]);
+    await seedSessions(page, [
+      makeSession('alice-s1', ALICE),
+      makeSession('alice-s2', ALICE),
+      makeSession('bob-s1', BOB),
+    ]);
     await page.reload();
 
     await page.locator('select').first().selectOption(BOB);
@@ -210,7 +250,6 @@ test.describe('Dashboard patient filter isolation', () => {
 
   test('old sessions without patientCode are displayed by participantId', async ({ page }) => {
     const oldSession = makeCompletedSession({ id: 'old-1', participantId: 'P-OLD' });
-    // No patientCode set — legacy session
     await page.goto('/dashboard');
     await seedSessions(page, [oldSession]);
     await page.reload();
